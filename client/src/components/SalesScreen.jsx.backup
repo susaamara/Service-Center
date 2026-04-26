@@ -1,0 +1,829 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { useSalesState } from '../context/SalesContext';
+import { useSettings } from '../context/SettingsContext';
+import EditRowModal from './EditRowModal';
+import ReceiptPrinter from './ReceiptPrinter';
+import ProductSearchModal from './ProductSearchModal';
+import QuickProductModal from './QuickProductModal';
+
+const SalesScreen = () => {
+  const { cart, addProduct, removeItem, updateItemQuantity, updateItemPrice, updateItemDiscount, currentUserId, total, discount, netTotal, completeSale } = useSalesState();
+  const [barcode, setBarcode] = useState('');
+  const [quantity, setQuantity] = useState(1); // Quantity for barcode scanning
+  const [showReceipt, setShowReceipt] = useState(false);
+  const [receiptData, setReceiptData] = useState(null);
+  const [currentUserDetails, setCurrentUserDetails] = useState(null);
+  const barcodeInputRef = useRef(null);
+  const lastInputTime = useRef(Date.now());
+  const lastProcessedBarcode = useRef(''); // Track the last processed barcode
+  const lastProcessedTime = useRef(0); // Track when it was processed
+  const isScannerInput = useRef(false); // Flag to identify scanner input vs manual input
+  const [isProcessing, setIsProcessing] = useState(false); // Track if processing is happening
+  
+  // Missing state variables that were referenced
+  const [focusedRow, setFocusedRow] = useState(-1);
+  const [selectedRowIndex, setSelectedRowIndex] = useState(null);
+  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
+  const [isQuickProductModalOpen, setIsQuickProductModalOpen] = useState(false);
+  const [isEditRowModalOpen, setIsEditRowModalOpen] = useState(false);
+  const [isReceiptPrinting, setIsReceiptPrinting] = useState(false);
+
+  const [paymentMethod, setPaymentMethod] = useState('cash'); // Default payment method
+  
+  const { settings } = useSettings();
+  const businessInfo = { name: settings.storeName, address: settings.storeAddress, phone: settings.storePhone }; // Business info from settings
+
+  // Keyboard navigation handler
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      // F2 - Open product search
+      if (e.key === 'F2' && !isSearchModalOpen && !isQuickProductModalOpen && !isEditRowModalOpen) {
+        e.preventDefault();
+        setIsSearchModalOpen(true);
+      }
+      // F8 - Open quick product
+      else if (e.key === 'F8' && !isSearchModalOpen && !isQuickProductModalOpen && !isEditRowModalOpen) {
+        e.preventDefault();
+        setIsQuickProductModalOpen(true);
+      }
+      // F10 - Complete sale
+      else if (e.key === 'F10' && !isSearchModalOpen && !isQuickProductModalOpen && !isEditRowModalOpen) {
+        e.preventDefault();
+        if (cart.length > 0) {
+          handleCompleteSale();
+        } else {
+          alert('Cannot complete sale: Cart is empty');
+        }
+      }
+      // ArrowDown - Navigate down in cart
+      else if (e.key === 'ArrowDown' && !isSearchModalOpen && !isQuickProductModalOpen && !isEditRowModalOpen) {
+        e.preventDefault();
+        setFocusedRow(prev => Math.min(prev + 1, cart.length - 1));
+      }
+      // ArrowUp - Navigate up in cart
+      else if (e.key === 'ArrowUp' && !isSearchModalOpen && !isQuickProductModalOpen && !isEditRowModalOpen) {
+        e.preventDefault();
+        setFocusedRow(prev => Math.max(prev - 1, -1));
+      }
+      // Enter - Edit focused row
+      else if (e.key === 'Enter' && focusedRow >= 0 && !isSearchModalOpen && !isQuickProductModalOpen && !isEditRowModalOpen) {
+        e.preventDefault();
+        setSelectedRowIndex(focusedRow);
+        setIsEditRowModalOpen(true);
+      }
+      // Delete - Remove focused item
+      else if (e.key === 'Delete' && focusedRow >= 0 && !isSearchModalOpen && !isQuickProductModalOpen && !isEditRowModalOpen) {
+        e.preventDefault();
+        removeItem(cart[focusedRow].id);
+        setFocusedRow(prev => Math.max(-1, prev - 1));
+      }
+      // Plus (+) - Increase quantity of focused item
+      else if (e.key === '+' && focusedRow >= 0 && !isSearchModalOpen && !isQuickProductModalOpen && !isEditRowModalOpen) {
+        e.preventDefault();
+        const currentItem = cart[focusedRow];
+        if (currentItem) {
+          updateItemQuantity(currentItem.id, currentItem.quantity + 1);
+        }
+      }
+      // Minus (-) - Decrease quantity of focused item
+      else if (e.key === '-' && focusedRow >= 0 && !isSearchModalOpen && !isQuickProductModalOpen && !isEditRowModalOpen) {
+        e.preventDefault();
+        const currentItem = cart[focusedRow];
+        if (currentItem && currentItem.quantity > 1) {
+          updateItemQuantity(currentItem.id, currentItem.quantity - 1);
+        }
+      }
+      // Ctrl + Shift + P - Cycle payment method
+      else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        const paymentMethods = ['cash', 'card', 'digital'];
+        const currentIndex = paymentMethods.indexOf(paymentMethod);
+        const nextIndex = (currentIndex + 1) % paymentMethods.length;
+        setPaymentMethod(paymentMethods[nextIndex]);
+      }
+      // Alt + P - Switch to Cash
+      else if (e.altKey && e.key.toLowerCase() === 'c') {
+        e.preventDefault();
+        setPaymentMethod('cash');
+      }
+      // Alt + D - Switch to Card
+      else if (e.altKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        setPaymentMethod('card');
+      }
+      // Alt + G - Switch to Digital
+      else if (e.altKey && e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        setPaymentMethod('digital');
+      }
+      // Escape - Clear focus and close modals
+      else if (e.key === 'Escape') {
+        if (isSearchModalOpen) {
+          setIsSearchModalOpen(false);
+        } else if (isQuickProductModalOpen) {
+          setIsQuickProductModalOpen(false);
+        } else if (isEditRowModalOpen) {
+          setIsEditRowModalOpen(false);
+          setSelectedRowIndex(null);
+        } else {
+          setFocusedRow(-1);
+          setBarcode('');
+          barcodeInputRef.current?.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isSearchModalOpen, isQuickProductModalOpen, isEditRowModalOpen, focusedRow, cart, updateItemQuantity, removeItem, completeSale, paymentMethod, setPaymentMethod]);
+
+  // Focus barcode input on component mount
+  useEffect(() => {
+    barcodeInputRef.current?.focus();
+  }, []);
+
+  // Handle barcode scanning with enhanced duplicate prevention
+  const handleBarcodeChange = (e) => {
+    const value = e.target.value;
+    setBarcode(value);
+
+    // Calculate time since last input
+    const currentTime = Date.now();
+    const timeDiff = currentTime - lastInputTime.current;
+    lastInputTime.current = currentTime;
+
+    // If input is fast (likely from scanner), set the scanner flag
+    if (timeDiff < 50) { // Less than 50ms between characters likely indicates scanner
+      isScannerInput.current = true;
+    }
+
+    // Prevent duplicate processing of the same barcode within a short time window
+    const timeSinceLastProcess = currentTime - lastProcessedTime.current;
+    const isDuplicate = value === lastProcessedBarcode.current && timeSinceLastProcess < 500; // 500ms window
+
+    // Clear any existing timeout to prevent duplicate processing
+    if (window.scanTimeout) {
+      clearTimeout(window.scanTimeout);
+    }
+
+    // If this is a new input after a pause (likely a scan), process immediately
+    if (timeDiff > 100 && !isDuplicate) { // More than 100ms since last input = likely complete scan
+      if (value.length >= 8 && !isProcessing) {
+        handleBarcodeAutoSubmit(value);
+        lastProcessedBarcode.current = value;
+        lastProcessedTime.current = currentTime;
+        isScannerInput.current = false; // Reset scanner flag after processing
+      }
+    } else if (!isDuplicate) {
+      // For ongoing typing, set a timeout to process when input stops
+      if (value.length >= 8) {
+        window.scanTimeout = setTimeout(() => {
+          if (!isProcessing) {
+            handleBarcodeAutoSubmit(value);
+            lastProcessedBarcode.current = value;
+            lastProcessedTime.current = Date.now();
+            isScannerInput.current = false; // Reset scanner flag after processing
+          }
+        }, 150); // Wait 150ms after typing stops
+      }
+    }
+  };
+
+  const handleBarcodeKeyDown = (e) => {
+    if (e.key === 'Enter' && barcode.trim() && !isProcessing) {
+      // If this is a scanner input, we've likely already processed the barcode via input change
+      // So we'll skip processing to avoid duplicates
+      if (!isScannerInput.current) {
+        handleBarcodeAutoSubmit(barcode.trim());
+        lastProcessedBarcode.current = barcode.trim();
+        lastProcessedTime.current = Date.now();
+      } else {
+        console.log('Enter key pressed (scanner input), skipping to avoid duplicate');
+        isScannerInput.current = false; // Reset the flag
+      }
+    } else if (e.key === 'Escape') {
+      setBarcode('');
+      barcodeInputRef.current?.focus();
+    }
+  };
+
+  const handleBarcodeAutoSubmit = async (barcodeValue) => {
+    if (!barcodeValue || barcodeValue.length < 8) {
+      return;
+    }
+
+    // Prevent processing if already processing
+    if (isProcessing) {
+      return;
+    }
+
+    setIsProcessing(true);
+
+    try {
+      // Fetch product by barcode
+      const response = await fetch(`/api/products/barcode/${barcodeValue}`);
+      if (response.ok) {
+        const result = await response.json();
+        if (result.success && result.data) {
+          console.log('Adding product to cart:', result.data);
+          console.log('Current cart:', cart);
+          
+          // Add product to cart with specified quantity
+          // Make sure the product has the right structure for the cart
+          const productToAdd = {
+            ...result.data,
+            price: result.data.sellingPrice, // Map sellingPrice to price for cart display
+          };
+          
+          // Debug: Check if this product already exists in cart
+          const existingItemIndex = cart.findIndex(item => item.id === result.data.id);
+          console.log('Existing item index:', existingItemIndex);
+          if (existingItemIndex >= 0) {
+            console.log('Product already exists in cart, quantity will be incremented');
+            console.log('Current quantity of existing item:', cart[existingItemIndex].quantity);
+            console.log('New quantity to add:', quantity);
+          }
+          
+          addProduct(productToAdd, quantity);
+          
+          // Debug: Show updated cart
+          setTimeout(() => {
+            console.log('Updated cart after adding product:', cart);
+          }, 100);
+          
+          setBarcode(''); // Clear barcode after successful addition
+        } else {
+          alert('Product not found');
+        }
+      } else {
+        alert('Error fetching product');
+      }
+    } catch (error) {
+      console.error('Error adding product by barcode:', error);
+      alert('Error connecting to server');
+    } finally {
+      setIsProcessing(false);
+      setBarcode(''); // Ensure barcode is cleared
+      // Refocus the input after processing
+      setTimeout(() => {
+        barcodeInputRef.current?.focus();
+      }, 50);
+    }
+  };
+
+  const handleAddProductFromSearch = (product) => {
+    // Make sure the product has the right structure for the cart
+    const productToAdd = {
+      ...product,
+      price: product.sellingPrice || product.price, // Map sellingPrice to price for cart display
+    };
+    addProduct(productToAdd, quantity);
+    setIsSearchModalOpen(false);
+  };
+
+  const handleAddQuickProduct = (product) => {
+    // Make sure the product has the right structure for the cart
+    const productToAdd = {
+      ...product,
+      price: product.sellingPrice || product.price, // Map sellingPrice to price for cart display
+    };
+    addProduct(productToAdd, quantity);
+    setIsQuickProductModalOpen(false);
+  };
+
+
+
+  const handleCompleteSale = async () => {
+    if (cart.length === 0) {
+      alert('Cannot complete sale: Cart is empty');
+      return;
+    }
+
+    try {
+      // Complete the sale and get the sale data for receipt
+      const saleResult = await completeSale();
+      
+      if (saleResult) {
+        // Set the receipt data and show receipt printer modal
+        setReceiptData(saleResult);
+        setShowReceipt(true);
+        setIsReceiptPrinting(true);
+        
+        // Show confirmation that sale was saved
+        console.log('Sale completed successfully:', saleResult);
+        // Optionally show a brief success message
+        // Sale completed and receipt modal opened
+        // No additional alerts needed as the receipt modal confirms the sale
+      }
+      
+      // Focus back to the barcode input for the next transaction
+      setTimeout(() => {
+        barcodeInputRef.current?.focus();
+        setBarcode(''); // Clear any remaining barcode text
+      }, 100);
+    } catch (error) {
+      console.error('Error completing sale:', error);
+      alert('Error completing sale');
+    }
+  };
+
+
+
+  const fetchUserDetails = async (userId) => {
+    try {
+      const response = await fetch(`/api/users/${userId}`);
+      if (response.ok) {
+        const result = await response.json();
+        setCurrentUserDetails(result.data);
+      } else {
+        alert('Error fetching user details');
+      }
+    } catch (error) {
+      console.error('Error fetching user details:', error);
+      alert('Error connecting to server');
+    }
+  };
+
+  // Handle row click to set focus
+  const handleRowClick = (index) => {
+    setFocusedRow(index);
+  };
+
+  // Handle updating a cart item
+  const handleUpdateCartItem = (updatedItem) => {
+    updateItemQuantity(updatedItem.id, updatedItem.quantity);
+    updateItemPrice(updatedItem.id, updatedItem.price);
+    updateItemDiscount(updatedItem.id, updatedItem.discount);
+    setIsEditRowModalOpen(false);
+    setSelectedRowIndex(null);
+    // Focus back to the barcode input after editing an item
+    setTimeout(() => {
+      barcodeInputRef.current?.focus();
+    }, 100);
+  };
+
+  // Handle receipt printing
+  const handleReceiptPrintComplete = () => {
+    // Close the modal when user clicks close
+    setIsReceiptPrinting(false);
+    setShowReceipt(false);
+    setReceiptData(null); // Clear receipt data after printing
+    // Focus back to the barcode input after receipt is printed/closed
+    setTimeout(() => {
+      barcodeInputRef.current?.focus();
+      setBarcode('');
+    }, 100);
+  };
+
+  useEffect(() => {
+    if (currentUserId) {
+      fetchUserDetails(currentUserId);
+    }
+  }, [currentUserId]);
+
+  return (
+    <div className="pos-container">
+      <div className="pos-content">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px', maxWidth: '1200px', margin: '0 auto', width: '100%', height: '100%', minHeight: 0 }}>
+          {/* Left Panel - Barcode Scanner and Product Search */}
+          <div style={{ backgroundColor: 'white', borderRadius: '8px', padding: '16px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
+            {/* Barcode Input */}
+            <div style={{ marginBottom: '16px' }}>
+              <h2 style={{ margin: '0 0 12px 0', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '16px', fontWeight: '600' }}>
+                <svg style={{ width: '18px', height: '18px' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                </svg>
+                Scan Item
+              </h2>
+              <form onSubmit={(e) => {
+                e.preventDefault();
+                handleBarcodeAutoSubmit(barcode);
+              }} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <input
+                  ref={barcodeInputRef}
+                  type="text"
+                  value={barcode}
+                  onChange={handleBarcodeChange}
+                  onKeyDown={handleBarcodeKeyDown}
+                  placeholder="Scan barcode or type manually"
+                  style={{
+                    padding: '10px',
+                    border: '1px solid #ccc',
+                    borderRadius: '4px',
+                    fontSize: '14px'
+                  }}
+                  autoFocus
+                />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <label htmlFor="qty-input" style={{ fontSize: '14px', fontWeight: '500' }}>Qty:</label>
+                  <input
+                    id="qty-input"
+                    type="number"
+                    min="1"
+                    value={quantity}
+                    onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                    style={{
+                      padding: '6px',
+                      border: '1px solid #ccc',
+                      borderRadius: '4px',
+                      fontSize: '14px',
+                      width: '60px'
+                    }}
+                    disabled={isProcessing}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleBarcodeAutoSubmit(barcode)}
+                    style={{
+                      padding: '8px 12px',
+                      backgroundColor: '#4f46e5',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                      fontSize: '14px'
+                    }}
+                    disabled={isProcessing}
+                  >
+                    {isProcessing ? 'Adding...' : 'Add Item'}
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* Quick Actions */}
+            <div>
+              <h2 style={{ margin: '0 0 12px 0', fontSize: '16px', fontWeight: '600' }}>Quick Actions</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+                <button
+                  onClick={() => setIsSearchModalOpen(true)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    padding: '10px',
+                    backgroundColor: '#8b5cf6',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    fontSize: '14px'
+                  }}
+                >
+                  <svg style={{ width: '16px', height: '16px' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                  Search (F2)
+                </button>
+                <button
+                  onClick={() => setIsQuickProductModalOpen(true)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    padding: '10px',
+                    backgroundColor: '#10b981',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    fontSize: '14px'
+                  }}
+                >
+                  <svg style={{ width: '16px', height: '16px' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                  </svg>
+                  Quick Item (F8)
+                </button>
+                <button
+                  onClick={() => updateItemQuantity(cart[focusedRow]?.id, (cart[focusedRow]?.quantity || 0) + 1)}
+                  disabled={focusedRow < 0}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    padding: '10px',
+                    backgroundColor: focusedRow >= 0 ? '#f59e0b' : '#d1d5db',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: focusedRow >= 0 ? 'pointer' : 'not-allowed',
+                    fontSize: '14px'
+                  }}
+                >
+                  <svg style={{ width: '16px', height: '16px' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                  </svg>
+                  +Qty
+                </button>
+                <button
+                  onClick={() => {
+                    if (focusedRow >= 0 && cart[focusedRow]) {
+                      if (cart[focusedRow].quantity > 1) {
+                        updateItemQuantity(cart[focusedRow].id, cart[focusedRow].quantity - 1);
+                      } else {
+                        removeItem(cart[focusedRow].id);
+                      }
+                    }
+                  }}
+                  disabled={focusedRow < 0}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    padding: '10px',
+                    backgroundColor: focusedRow >= 0 ? '#f97316' : '#d1d5db',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: focusedRow >= 0 ? 'pointer' : 'not-allowed',
+                    fontSize: '14px'
+                  }}
+                >
+                  <svg style={{ width: '16px', height: '16px' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 12H4" />
+                  </svg>
+                  -Qty
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Center Panel - Current Transaction */}
+          <div style={{ backgroundColor: 'white', borderRadius: '8px', padding: '16px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)', display: 'flex', flexDirection: 'column', flex: 1 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexShrink: 0 }}>
+              <h2 style={{ margin: 0, fontSize: '16px', fontWeight: '600' }}>Current Transaction</h2>
+              <div style={{ fontSize: '14px', color: '#6b7280' }}>
+                {cart.length} {cart.length === 1 ? 'item' : 'items'} in cart
+              </div>
+            </div>
+            
+            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+              {cart.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '40px 0', color: '#9ca3af' }}>
+                  <svg style={{ width: '48px', height: '48px', margin: '0 auto 12px', display: 'block' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4m0 0L7 13m0 0l-2.5 5M7 13l2.5 5m6-5v5a2 2 0 01-2 2H9a2 2 0 01-2-2v-5m6-5V6a2 2 0 00-2-2H9a2 2 0 00-2 2v2" />
+                  </svg>
+                  <p style={{ margin: 0, fontSize: '16px', fontWeight: '500' }}>No items in cart</p>
+                  <p style={{ margin: '4px 0 0 0', fontSize: '14px' }}>Scan a barcode to begin</p>
+                </div>
+              ) : (
+                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '2px solid #e5e7eb' }}>
+                      <th style={{ textAlign: 'left', padding: '8px', fontSize: '14px', fontWeight: '600' }}>Product</th>
+                      <th style={{ textAlign: 'right', padding: '8px', fontSize: '14px', fontWeight: '600' }}>Price</th>
+                      <th style={{ textAlign: 'center', padding: '8px', fontSize: '14px', fontWeight: '600' }}>Qty</th>
+                      <th style={{ textAlign: 'center', padding: '8px', fontSize: '14px', fontWeight: '600' }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cart.map((item, index) => (
+                      <tr 
+                        key={`${item.id}-${index}`} 
+                        style={{
+                          borderBottom: '1px solid #e5e7eb',
+                          backgroundColor: focusedRow === index ? '#eff6ff' : 'transparent',
+                          cursor: 'pointer'
+                        }}
+                        onClick={() => handleRowClick(index)}
+                      >
+                        <td style={{ padding: '8px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <div style={{ width: '32px', height: '32px', borderRadius: '4px', backgroundColor: '#e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <svg style={{ width: '16px', height: '16px', color: '#6b7280' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                              </svg>
+                            </div>
+                            <div>
+                              <div style={{ fontWeight: '500', fontSize: '14px' }}>{item.name || 'Unknown Product'}</div>
+                              {item.barcode && (
+                                <div style={{ fontSize: '12px', color: '#6b7280' }}>{item.barcode}</div>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td style={{ textAlign: 'right', padding: '8px', fontSize: '14px' }}>${Number(item.price || 0).toFixed(2)}</td>
+                        <td style={{ textAlign: 'center', padding: '8px', fontSize: '14px' }}>${item.quantity}</td>
+                        <td style={{ textAlign: 'center', padding: '8px', display: 'flex', gap: '4px', justifyContent: 'center' }}>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedRowIndex(index);
+                              setIsEditRowModalOpen(true);
+                            }}
+                            style={{
+                              padding: '4px 8px',
+                              backgroundColor: '#d1d5db',
+                              color: '#374151',
+                              border: 'none',
+                              borderRadius: '4px',
+                              cursor: 'pointer',
+                              fontSize: '12px'
+                            }}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeItem(item.id);
+                              if (focusedRow === index) {
+                                setFocusedRow(prev => Math.max(-1, prev - 1));
+                              }
+                            }}
+                            style={{
+                              padding: '4px 8px',
+                              backgroundColor: '#ef4444',
+                              color: 'white',
+                              border: 'none',
+                              borderRadius: '4px',
+                              cursor: 'pointer',
+                              fontSize: '12px'
+                            }}
+                          >
+                            Remove
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+          
+          {/* Right Panel - Transaction Summary */}
+          <div style={{ backgroundColor: 'white', borderRadius: '8px', padding: '16px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)', display: 'flex', flexDirection: 'column', flex: 1 }}>
+            <div style={{ marginBottom: '16px', flexShrink: 0 }}>
+              <h2 style={{ margin: '0 0 12px 0', fontSize: '16px', fontWeight: '600' }}>Transaction Summary</h2>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ color: '#6b7280' }}>Items:</span>
+                  <span style={{ fontWeight: '500' }}>{cart.reduce((sum, item) => sum + item.quantity, 0)}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ color: '#6b7280' }}>Subtotal:</span>
+                  <span style={{ fontWeight: '500' }}>${Number(total || 0).toFixed(2)}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ color: '#6b7280' }}>Discount:</span>
+                  <span style={{ fontWeight: '500' }}>-${Number(discount || 0).toFixed(2)}</span>
+                </div>
+                
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ color: '#6b7280' }}>Payment:</span>
+                  <select 
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value)}
+                    style={{
+                      background: 'transparent',
+                      border: '1px solid #ddd',
+                      borderRadius: '4px',
+                      padding: '4px 8px',
+                      fontSize: '14px',
+                      color: '#333',
+                      cursor: 'pointer',
+                      width: 'auto'
+                    }}
+                  >
+                    <option value="cash">Cash</option>
+                    <option value="card">Card</option>
+                    <option value="digital">Digital</option>
+                  </select>
+                </div>
+                
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e5e7eb', paddingTop: '8px', marginTop: '8px' }}>
+                  <span style={{ fontWeight: '600', fontSize: '16px' }}>Total:</span>
+                  <span style={{ fontWeight: '600', fontSize: '16px' }}>${Number(netTotal || 0).toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 'auto', marginBottom: '0', paddingTop: '16px' }}>
+              <button
+                onClick={handleCompleteSale}
+                disabled={cart.length === 0}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  padding: '12px 24px',
+                  backgroundColor: cart.length > 0 ? '#10b981' : '#9ca3af',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '4px',
+                  cursor: cart.length > 0 ? 'pointer' : 'not-allowed',
+                  fontSize: '16px',
+                  fontWeight: '500',
+                  width: '100%'
+                }}
+              >
+                <svg style={{ width: '18px', height: '18px' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+                </svg>
+                Complete Sale (F10)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {isSearchModalOpen && (
+      <ProductSearchModal 
+        isOpen={isSearchModalOpen} 
+        onClose={() => setIsSearchModalOpen(false)} 
+        onAddProduct={handleAddProductFromSearch}
+        quantity={quantity}
+      />
+    )}
+
+    {isQuickProductModalOpen && (
+      <QuickProductModal 
+        isOpen={isQuickProductModalOpen} 
+        onClose={() => setIsQuickProductModalOpen(false)} 
+        onAddProduct={handleAddQuickProduct}
+        quantity={quantity}
+      />
+    )}
+
+    {isEditRowModalOpen && selectedRowIndex !== null && (
+      <EditRowModal 
+        isOpen={isEditRowModalOpen} 
+        onClose={() => {
+          setIsEditRowModalOpen(false);
+          setSelectedRowIndex(null);
+        }}
+        item={cart[selectedRowIndex]}
+        onUpdate={handleUpdateCartItem}
+      />
+    )}
+
+    {showReceipt && receiptData && (
+      <div className="modal-overlay" style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        width: '100%',
+        height: '100%',
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        zIndex: 1000,
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center'
+      }} onClick={() => {
+        setShowReceipt(false);
+        setIsReceiptPrinting(false);
+        setReceiptData(null);
+        barcodeInputRef.current?.focus();
+      }}>
+        <div className="receipt-modal" style={{
+          backgroundColor: 'white',
+          padding: '20px',
+          borderRadius: '8px',
+          boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+          maxWidth: '400px',
+          width: '90%',
+          maxHeight: '90vh',
+          overflowY: 'auto'
+        }} onClick={(e) => e.stopPropagation()}>
+          <h3 style={{textAlign: 'center', marginBottom: '20px'}}>Receipt</h3>
+          <ReceiptPrinter 
+            saleData={receiptData}
+            businessInfo={businessInfo}
+            isPrinting={isReceiptPrinting}
+            onPrintComplete={handleReceiptPrintComplete}
+          />
+          <div style={{textAlign: 'center', marginTop: '20px'}}>
+            <button 
+              onClick={() => {
+                setShowReceipt(false);
+                setIsReceiptPrinting(false);
+                setReceiptData(null);
+                barcodeInputRef.current?.focus();
+              }}
+              style={{
+                padding: '8px 16px',
+                backgroundColor: '#6c757d',
+                color: 'white',
+                border: 'none',
+                borderRadius: '4px',
+                cursor: 'pointer'
+              }}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+  </div>
+  );
+};
+
+export default SalesScreen;

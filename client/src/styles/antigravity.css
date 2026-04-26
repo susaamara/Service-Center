@@ -1,0 +1,201 @@
+/* Antigravity Design System - Dark Glassmorphism */
+
+/* Antigravity Design System Variables - Scoped to Dark/Ambient */
+[data-theme="dark"] :root,
+[data-ambient-mode="true"] :root {
+    /* Core Colors */
+    --glass-bg: rgba(18, 18, 24, 0.75);
+    --glass-border: rgba(255, 255, 255, 0.08);
+    --glass-highlight: rgba(255, 255, 255, 0.03);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+
+    --accent-primary: #6366f1;
+    --accent-secondary: #8b5cf6;
+    --accent-success: #10b981;
+    --accent-warning: #f59e0b;
+    --accent-danger: #ef4444;
+
+    --text-main: rgba(255, 255, 255, 0.95);
+    --text-muted: rgba(255, 255, 255, 0.6);
+    --text-dim: rgba(255, 255, 255, 0.3);
+
+    /* Effects */
+    --blur-strength: 24px;
+    --transition-fluid: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    --transition-bounce: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* Light mode overrides for glass if not in ambient mode */
+[data-theme="light"][data-ambient-mode="false"] :root {
+    --glass-bg: rgba(255, 255, 255, 0.6);
+    --text-main: #121218;
+    --text-muted: rgba(0, 0, 0, 0.6);
+    --text-dim: rgba(0, 0, 0, 0.3);
+    --bg-main: hsl(210, 20%, 92%);
+}
+
+/* Base Reset & Typography */
+/* Base Reset & Typography - Scoped to Dark/Ambient */
+[data-theme="dark"] body,
+[data-ambient-mode="true"] body {
+    background: #0f0f13;
+    color: var(--text-main);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background-image:
+        radial-gradient(circle at 15% 50%, rgba(99, 102, 241, 0.08) 0%, transparent 25%),
+        radial-gradient(circle at 85% 30%, rgba(139, 92, 246, 0.08) 0%, transparent 25%);
+    background-attachment: fixed;
+    overflow-x: hidden;
+}
+
+/* Glassmorphism Utilities */
+.glass-panel {
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--blur-strength));
+    -webkit-backdrop-filter: blur(var(--blur-strength));
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    border-radius: 16px;
+    transition: transform 0.4s var(--transition-fluid), box-shadow 0.4s var(--transition-fluid);
+}
+
+.glass-panel:hover {
+    border-color: rgba(255, 255, 255, 0.15);
+    box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.45);
+}
+
+/* Floating Elevation */
+.float-hover {
+    transform: translateY(0) translateZ(0);
+    will-change: transform, box-shadow;
+}
+
+.float-hover:hover {
+    transform: translateY(-4px) translateZ(0);
+}
+
+/* Fluid Layouts */
+.fluid-container {
+    width: 100%;
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 2rem;
+    opacity: 0;
+    animation: fadeIn 0.8s var(--transition-fluid) forwards;
+}
+
+/* Animations */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes shimmer {
+    0% {
+        transform: translateX(-100%);
+    }
+
+    100% {
+        transform: translateX(100%);
+    }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.02);
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+/* Form Elements */
+.glass-input {
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--glass-border);
+    color: var(--text-main);
+    padding: 0.75rem 1rem;
+    border-radius: 8px;
+    width: 100%;
+    transition: all 0.3s ease;
+}
+
+.glass-input:focus {
+    outline: none;
+    border-color: var(--accent-primary);
+    background: rgba(0, 0, 0, 0.3);
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+}
+
+/* Bento Grid Helper */
+.bento-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1.5rem;
+    width: 100%;
+}
+
+/* Neon Glow Focus */
+.neon-glow-focus:focus {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 15px rgba(99, 102, 241, 0.4), 0 0 5px rgba(99, 102, 241, 0.2);
+    transform: scale(1.01);
+    z-index: 10;
+}
+
+/* Shake Animation for Validation Errors */
+@keyframes shake {
+
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+
+    25% {
+        transform: translateX(-5px);
+    }
+
+    50% {
+        transform: translateX(5px);
+    }
+
+    75% {
+        transform: translateX(-5px);
+    }
+}
+
+.shake-animation {
+    animation: shake 0.4s var(--transition-bounce);
+    border-color: var(--accent-danger) !important;
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.3) !important;
+}
+
+/* Scoping for Ambient Mode toggle */
+[data-ambient-mode="false"] .glass-panel {
+    background: white;
+    backdrop-filter: none;
+    color: black;
+}
+
+[data-ambient-mode="false"] .glass-input {
+    background: white;
+    color: black;
+}

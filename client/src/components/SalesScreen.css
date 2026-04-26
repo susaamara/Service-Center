@@ -1,0 +1,1257 @@
+/* Sales Screen Responsive Layout */
+
+/* Fill app layout so sales screen doesn't overflow and cause scrollbars */
+.pos-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  width: 100%;
+  height: 100dvh;
+}
+
+.pos-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  width: 100%;
+}
+
+/* Main Container - Uses CSS Grid; no scrollbar - use paging and responsive sizing */
+.sales-screen-container {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: clamp(8px, 1.5vw, 20px);
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  min-height: 0;
+  padding: clamp(8px, 1.5vw, 20px);
+  box-sizing: border-box;
+  overflow: hidden !important;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  margin-bottom: clamp(56px, 6vw, 72px);
+}
+
+/* Left Panel - Barcode Scanner & Top Selling; no scrollbar */
+.sales-left-panel {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.2vw, 20px);
+  background: var(--bg-card);
+  border-radius: clamp(6px, 1.2vw, 16px);
+  padding: clamp(8px, 1.2vw, 20px);
+  box-shadow: var(--shadow-md);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden !important;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  max-height: calc(100dvh - clamp(110px, 12vw, 140px));
+}
+
+/* Quick Actions pinned to bottom of left column; scan area above flexes + scrolls */
+.sales-left-panel .sales-quick-actions-wrap {
+  flex-shrink: 0;
+  margin-top: auto;
+}
+
+/* Screen A: scroll this block so Quick Actions below stay visible (not clipped) */
+.sales-left-panel .sales-scan-manual-area:not(.sales-scan-manual-area--screen-b) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sales-left-panel .sales-scan-manual-area {
+  min-height: 0;
+}
+
+/* Screen B: scrollable so Qty/Price/Discount never overlap Quick Actions */
+.sales-left-panel .sales-scan-manual-area--screen-b {
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.5vw, 16px);
+  /* Reserve space so bottom fields (e.g. Description) never sit under Quick Actions */
+  padding-bottom: clamp(180px, 22vh, 260px);
+}
+
+/* Scan item & manual adding area - base */
+.sales-scan-manual-area {
+  min-height: 0;
+}
+
+/* Screen B: layout (no min-height so flex can shrink; scroll shows all) */
+.sales-scan-manual-area--screen-b {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.5vw, 16px);
+}
+
+/* Screen B: compact inputs (cart / other areas — not the manual Qty/Price/Discount grid) */
+.sales-scan-manual-area--screen-b input[type="text"]:not(.sales-manual-field),
+.sales-scan-manual-area--screen-b input[type="number"]:not(.sales-manual-field) {
+  padding: clamp(8px, 1.2vw, 12px) clamp(10px, 1.5vw, 14px);
+  font-size: clamp(0.875rem, 1.2vw, 1rem);
+  min-height: 40px;
+}
+
+/* Barcode scan field - shared styling for Screen A & B */
+.sales-barcode-scan-field {
+  width: 100%;
+  padding: clamp(14px, 2vw, 22px) clamp(14px, 2vw, 18px);
+  font-size: clamp(0.9375rem, 1.4vw, 1.0625rem);
+  min-height: 52px;
+  border: 2px solid var(--border-light);
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  box-sizing: border-box;
+}
+
+/* Screen B: extra right padding for SCAN badge */
+.sales-scan-manual-area--screen-b .sales-barcode-scan-field {
+  padding-right: 80px;
+}
+
+.sales-barcode-scan-field::placeholder {
+  color: var(--text-muted);
+}
+
+.sales-barcode-scan-field:hover {
+  border-color: var(--border-medium);
+  background: var(--secondary);
+}
+
+.sales-barcode-scan-field:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: var(--bg-card);
+  box-shadow: 0 0 0 3px var(--primary-subtle);
+}
+
+/* Manual entry fields - Screen B (qty, price, discount) */
+.sales-manual-field {
+  width: 100%;
+  padding: clamp(8px, 1.2vw, 12px) clamp(10px, 1.5vw, 14px);
+  font-size: clamp(0.875rem, 1.2vw, 1rem);
+  min-height: 40px;
+  border: 2px solid var(--border-light);
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  box-sizing: border-box;
+}
+
+/* Highlighted keyboard shortcut badges - scan/manual area */
+.sales-scan-manual-area .sales-shortcut-kbd,
+.sales-left-panel .sales-shortcut-kbd {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  margin-left: 6px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: var(--shadow-sm);
+  letter-spacing: 0.02em;
+}
+
+.sales-manual-field::placeholder {
+  color: var(--text-muted);
+}
+
+.sales-manual-field:hover {
+  border-color: var(--border-medium);
+  background: var(--secondary);
+}
+
+.sales-manual-field:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: var(--bg-card);
+  box-shadow: 0 0 0 3px var(--primary-subtle);
+}
+
+/* Warehouse select - dark mode friendly */
+.sales-warehouse-select select {
+  color: var(--text-main);
+  background-color: transparent;
+}
+.sales-warehouse-select select option {
+  background: var(--bg-card);
+  color: var(--text-main);
+}
+
+/* Manual form (Qty / Price / Discount) - never shrink so Quick Actions doesn't replace it */
+.sales-left-panel .sales-manual-area {
+  flex-shrink: 0;
+}
+
+/* Screen B manual block: stacked rows, each row is its own 3-column grid (reliable alignment) */
+.sales-manual-area.sales-manual-area--screen-b {
+  --sales-manual-input-h: clamp(42px, 5.5vw, 48px);
+  display: flex !important;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.sales-manual-area.sales-manual-area--screen-b .sales-manual-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2.2fr);
+  gap: 6px 12px;
+  align-items: start;
+  min-width: 0;
+}
+
+.sales-manual-area.sales-manual-area--screen-b .sales-manual-row__hint-spacer {
+  display: block;
+  min-height: 0;
+}
+
+/* Screen B: line note — below Qty/Price/Discount block; sibling of form (not inside grid) */
+.sales-screen-b-description-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: clamp(6px, 1vw, 10px) 0 0;
+  margin: 0;
+  border-top: 1px solid var(--border-light);
+  min-height: min-content;
+}
+
+.sales-screen-b-description-textarea,
+.sales-manual-area.sales-manual-area--screen-b .sales-manual-field--description {
+  width: 100%;
+  min-height: 56px;
+  height: auto;
+  resize: vertical;
+  padding: clamp(6px, 1vw, 8px) clamp(10px, 1.5vw, 14px);
+  font-size: clamp(0.8125rem, 1.1vw, 0.9375rem);
+  line-height: 1.35;
+  box-sizing: border-box;
+}
+
+/* Screen B: compact Quick Actions (more room for scan + manual + description) */
+.sales-left-panel--screen-b .sales-quick-actions-wrap--screen-b .quick-actions-grid {
+  gap: clamp(6px, 1vw, 10px);
+}
+
+.sales-left-panel--screen-b .sales-quick-actions-wrap--screen-b .quick-actions-grid .sales-button,
+.sales-left-panel--screen-b .sales-quick-actions-wrap--screen-b .quick-action-btn {
+  min-height: 26px;
+  padding: clamp(2px, 0.55vw, 5px) clamp(5px, 0.9vw, 9px);
+  font-size: clamp(0.6rem, 0.9vw, 0.72rem);
+  border-radius: 6px;
+  gap: 3px;
+}
+
+.sales-left-panel--screen-b .sales-quick-actions-wrap--screen-b .sales-heading-2 {
+  font-size: clamp(0.8125rem, 1.1vw, 0.9375rem);
+  font-weight: 700;
+}
+
+.sales-manual-area .sales-manual-label {
+  font-size: clamp(13px, 1.2vw, 15px);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+  margin: 0;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.sales-manual-area.sales-manual-area--screen-b .sales-manual-row--labels .sales-manual-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+
+.sales-manual-area .sales-manual-field {
+  min-height: 40px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Input row: same height for Qty, Price, Discount control */
+.sales-manual-area.sales-manual-area--screen-b .sales-manual-row--inputs > .sales-manual-field:not(.sales-manual-field--discount-input) {
+  margin: 0;
+  height: var(--sales-manual-input-h);
+  min-height: var(--sales-manual-input-h);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.sales-manual-area.sales-manual-area--screen-b .sales-manual-row--inputs .sales-manual-area__discount-row {
+  margin: 0;
+  height: var(--sales-manual-input-h);
+  min-height: var(--sales-manual-input-h);
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  flex-wrap: nowrap;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.sales-manual-area__discount-hints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 0 2px 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.sales-manual-area__discount-hints-label {
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.sales-manual-area__discount-hints .sales-shortcut-kbd--hint {
+  margin-left: 0;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.sales-manual-area--screen-b .sales-manual-field--discount-input {
+  flex: 2 1 10rem;
+  min-width: 8.5rem;
+  width: auto;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  box-sizing: border-box;
+}
+
+.sales-manual-area--screen-b .sales-manual-area__discount-mode-toggle {
+  display: flex;
+  flex-shrink: 0;
+  height: 100%;
+  min-height: 0;
+  border: 2px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg-card);
+  align-self: stretch;
+}
+
+.sales-manual-area--screen-b .sales-manual-area__discount-mode-toggle button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  min-width: 2rem;
+}
+
+/* Center Panel - Current Transaction; cart is paged, no scrollbar */
+.sales-center-panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-card);
+  border-radius: clamp(6px, 1.2vw, 16px);
+  padding: clamp(8px, 1.2vw, 20px);
+  box-shadow: var(--shadow-md);
+  min-width: 0;
+  overflow: hidden !important;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  max-height: calc(100dvh - clamp(110px, 12vw, 140px));
+}
+
+.sales-center-panel > * {
+  min-width: 0;
+}
+
+/* Right Panel - Summary; no scrollbar */
+.sales-right-panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-card);
+  border-radius: clamp(6px, 1.2vw, 16px);
+  padding: clamp(8px, 1.2vw, 20px);
+  box-shadow: var(--shadow-md);
+  min-width: 0;
+  overflow: hidden !important;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  max-height: calc(100dvh - clamp(110px, 12vw, 140px));
+}
+
+/* Short-height screens (e.g. 1366x768): tighten spacing so everything fits */
+@media (max-height: 780px) {
+  .sales-screen-container {
+    gap: 10px;
+    padding: 10px;
+    margin-bottom: 56px;
+  }
+  .sales-left-panel,
+  .sales-center-panel,
+  .sales-right-panel {
+    padding: 12px;
+    gap: 10px;
+    max-height: calc(100dvh - 120px);
+  }
+  .sales-barcode-scan-field {
+    min-height: 46px;
+  }
+}
+
+.sales-right-panel > * {
+  min-width: 0;
+}
+
+/* Typography with clamp */
+.sales-heading-1 {
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  font-weight: 700;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.sales-heading-2 {
+  font-size: clamp(1rem, 2.5vw, 1.25rem);
+  font-weight: 600;
+  margin: 0;
+  line-height: 1.3;
+}
+
+.sales-heading-3 {
+  font-size: clamp(0.875rem, 2vw, 1rem);
+  font-weight: 600;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.sales-text {
+  font-size: clamp(0.875rem, 1.5vw, 1rem);
+  line-height: 1.5;
+}
+
+.sales-text-small {
+  font-size: clamp(0.75rem, 1.2vw, 0.875rem);
+  line-height: 1.4;
+}
+
+/* Buttons with responsive sizing */
+.sales-button {
+  padding: clamp(8px, 1.5vw, 12px) clamp(12px, 2.5vw, 20px);
+  border: none;
+  border-radius: clamp(6px, 1vw, 10px);
+  font-size: clamp(0.875rem, 1.5vw, 1rem);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  min-width: clamp(80px, 15vw, 120px);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.sales-button-primary {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  color: #fff;
+}
+
+.sales-button-primary:hover {
+  background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.sales-button-secondary {
+  background: var(--primary-light);
+  color: #fff;
+}
+
+.sales-button-secondary:hover {
+  background: var(--primary-dark);
+  transform: translateY(-1px);
+}
+
+.sales-button-success {
+  background: var(--success);
+  color: #fff;
+}
+
+.sales-button-success:hover {
+  background: var(--success-hover);
+  transform: translateY(-1px);
+}
+
+.sales-button-gray {
+  background: var(--border-medium);
+  color: #fff;
+}
+
+.sales-button-gray:hover {
+  background: var(--text-muted);
+}
+
+.sales-button-danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.sales-button-danger:hover {
+  background: #dc2626;
+}
+
+/* Input fields with responsive sizing */
+.sales-input {
+  width: 100%;
+  padding: clamp(10px, 1.5vw, 14px);
+  border: 2px solid var(--border-light);
+  border-radius: clamp(6px, 1vw, 10px);
+  font-size: clamp(0.875rem, 1.5vw, 1rem);
+  background: var(--bg-card);
+  color: var(--text-main);
+  transition: all 0.2s ease;
+  box-sizing: border-box;
+}
+
+.sales-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-subtle);
+}
+
+/* Top Selling Products Grid - no scrollbar; smaller on small screens */
+.top-selling-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: clamp(4px, 0.8vw, 10px);
+  max-height: clamp(160px, 32vh, 400px);
+  overflow: hidden;
+}
+
+.top-selling-button {
+  padding: clamp(8px, 1.5vw, 12px);
+  background: var(--secondary);
+  border: 1px solid var(--border-light);
+  border-radius: clamp(6px, 1vw, 10px);
+  color: var(--text-main);
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 0.8vw, 6px);
+  transition: all 0.2s ease;
+  min-height: clamp(50px, 10vw, 70px);
+  min-width: 0;
+}
+
+.top-selling-button:hover {
+  background: var(--button-secondary-bg);
+  border-color: var(--primary);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Icons with responsive sizing */
+.sales-icon {
+  width: clamp(16px, 3vw, 24px);
+  height: clamp(16px, 3vw, 24px);
+  flex-shrink: 0;
+}
+
+/* Quick Actions Grid - modern style, consistent sizes; no overlap */
+.quick-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: clamp(10px, 1.5vw, 14px);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.quick-actions-grid > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.quick-actions-grid .sales-button,
+.quick-action-btn {
+  min-width: 0;
+  overflow: hidden;
+  padding: clamp(5px, 1vw, 8px) clamp(8px, 1.3vw, 12px);
+  min-height: 32px;
+  border-radius: 8px;
+  font-size: clamp(0.6875rem, 1.05vw, 0.8125rem);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  border: 1px solid transparent;
+}
+
+/* Single-line label + shortcut in text (same look as Quick Item); center text */
+.quick-action-btn.quick-action-btn--inline {
+  justify-content: center;
+  text-align: center;
+}
+
+.quick-action-btn.quick-action-btn--inline span {
+  text-align: center;
+}
+
+/* Quick Actions: forced colors (!important) so older/global CSS cannot repaint all buttons green */
+.sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-primary {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  -webkit-text-fill-color: #fff !important;
+}
+
+.sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-primary:hover {
+  background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%) !important;
+  color: #fff !important;
+}
+
+/* Amber / help — clearly not green */
+.sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-warning {
+  background: linear-gradient(135deg, var(--warning) 0%, hsl(28, 88%, 48%) 100%) !important;
+  color: #1a1207 !important;
+  border-color: transparent !important;
+  -webkit-text-fill-color: #1a1207 !important;
+}
+
+.sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-warning:hover {
+  background: linear-gradient(135deg, hsl(35, 92%, 48%) 0%, hsl(28, 88%, 44%) 100%) !important;
+  color: #1a1207 !important;
+}
+
+/* Cyan / search — clearly not green */
+.sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-info {
+  background: linear-gradient(135deg, var(--info) 0%, hsl(200, 78%, 40%) 100%) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  -webkit-text-fill-color: #fff !important;
+}
+
+.sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-info:hover {
+  background: linear-gradient(135deg, hsl(200, 78%, 42%) 0%, hsl(200, 82%, 36%) 100%) !important;
+  color: #fff !important;
+}
+
+/* Solid success — matches Complete Sale green */
+.sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-success-solid {
+  background: var(--success) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  -webkit-text-fill-color: #fff !important;
+}
+
+.sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-success-solid:hover {
+  background: var(--success-hover, #059669) !important;
+  color: #fff !important;
+}
+
+/* Return mode: light red (idle + active return session) */
+.sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-return {
+  background: var(--danger-subtle) !important;
+  color: hsl(0, 50%, 34%) !important;
+  border: 1px solid hsl(0, 45%, 88%) !important;
+  -webkit-text-fill-color: hsl(0, 50%, 34%) !important;
+}
+
+.sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-return:hover {
+  background: hsl(0, 55%, 92%) !important;
+  color: hsl(0, 55%, 30%) !important;
+  border-color: hsl(0, 50%, 80%) !important;
+}
+
+.sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-return-active {
+  background: hsl(0, 58%, 90%) !important;
+  color: hsl(0, 60%, 30%) !important;
+  border: 1px solid hsl(0, 55%, 72%) !important;
+  -webkit-text-fill-color: hsl(0, 60%, 30%) !important;
+}
+
+.sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-return-active:hover {
+  background: hsl(0, 60%, 86%) !important;
+  color: hsl(0, 65%, 26%) !important;
+  border-color: hsl(0, 60%, 65%) !important;
+}
+
+.sales-quick-actions-wrap .quick-action-btn[class*='quick-action-btn--qa-'] span {
+  color: inherit;
+  -webkit-text-fill-color: inherit;
+}
+
+[data-theme='dark'] .sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-return {
+  background: var(--danger-subtle);
+  color: hsl(0, 85%, 78%);
+  border-color: hsl(0, 35%, 32%);
+}
+
+[data-theme='dark'] .sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-return:hover {
+  background: hsl(0, 42%, 22%);
+  color: hsl(0, 90%, 82%);
+  border-color: hsl(0, 40%, 40%);
+}
+
+[data-theme='dark'] .sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-return-active {
+  background: hsl(0, 45%, 24%);
+  color: hsl(0, 90%, 85%);
+  border-color: hsl(0, 50%, 42%);
+}
+
+[data-theme='dark'] .sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-return-active:hover {
+  background: hsl(0, 48%, 28%);
+  border-color: hsl(0, 55%, 48%);
+}
+
+[data-theme='dark'] .sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-warning {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+
+[data-theme='dark'] .sales-quick-actions-wrap .quick-action-btn.quick-action-btn--qa-info:hover {
+  box-shadow: 0 4px 12px rgba(56, 189, 248, 0.25);
+}
+
+.quick-action-btn span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Quick Item (longer label): allow wrap so it doesn't overflow into next cell */
+.quick-action-btn.quick-action-btn--wrap span {
+  white-space: normal;
+  line-height: 1.25;
+  word-break: break-word;
+}
+
+.quick-actions-grid .sales-button:hover,
+.quick-action-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.quick-actions-grid .sales-button:active,
+.quick-action-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.quick-actions-grid .sales-button kbd,
+.quick-action-btn kbd {
+  font-size: 10px;
+  padding: 3px 6px;
+  flex-shrink: 0;
+  opacity: 0.95;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 6px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.quick-action-btn.quick-action-btn--qa-return kbd,
+.quick-action-btn.quick-action-btn--qa-return-active kbd {
+  color: inherit;
+  border-color: hsl(0, 40%, 75%);
+  background: rgba(220, 80, 80, 0.12);
+}
+
+[data-theme='dark'] .quick-action-btn.quick-action-btn--qa-return kbd,
+[data-theme='dark'] .quick-action-btn.quick-action-btn--qa-return-active kbd {
+  border-color: hsl(0, 35%, 45%);
+  background: rgba(248, 113, 113, 0.12);
+}
+
+/* Cart Table - paged, no scrollbar; clip overflow so pagination is used */
+.cart-table-container {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden !important;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  border: 1px solid var(--border-light);
+  border-radius: clamp(6px, 1vw, 10px);
+  background: var(--bg-card);
+}
+
+.sales-center-panel .cart-table-container {
+  overflow: hidden !important;
+}
+
+/* Prevent horizontal scroll: table fits container, product name wraps */
+.cart-table th:nth-child(1),
+.cart-table td:nth-child(1) {
+  overflow: hidden;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+.cart-table td:nth-child(1) > div {
+  overflow: hidden;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+/* Hide scrollbars on sales panels (fallback if any overflow slips through) */
+.pos-container,
+.pos-content,
+.sales-screen-container,
+.sales-left-panel,
+.sales-center-panel,
+.sales-right-panel,
+.cart-table-container,
+.top-selling-grid {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.pos-container::-webkit-scrollbar,
+.pos-content::-webkit-scrollbar,
+.sales-screen-container::-webkit-scrollbar,
+.sales-left-panel::-webkit-scrollbar,
+.sales-center-panel::-webkit-scrollbar,
+.sales-right-panel::-webkit-scrollbar,
+.cart-table-container::-webkit-scrollbar,
+.top-selling-grid::-webkit-scrollbar,
+.pos-content *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Hide scrollbars on any descendant (catches inner wrappers) */
+.pos-content * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.cart-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.cart-table th {
+  padding: clamp(8px, 1.5vw, 12px);
+  font-size: clamp(0.75rem, 1.2vw, 0.875rem);
+  font-weight: 700;
+  text-transform: uppercase;
+  text-align: left;
+  border-bottom: 2px solid var(--border-light);
+  background: var(--secondary);
+  color: var(--text-main);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.cart-table td {
+  padding: clamp(8px, 1.5vw, 12px);
+  font-size: clamp(0.875rem, 1.5vw, 1rem);
+  color: var(--text-main);
+  border-bottom: 1px solid var(--border-light);
+}
+
+/* Summary Section - no horizontal scroll */
+.sales-right-panel .summary-section {
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+.summary-section {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.5vw, 12px);
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: clamp(6px, 1vw, 10px) 0;
+  border-bottom: 1px solid var(--border-light);
+  font-size: clamp(0.875rem, 1.5vw, 1rem);
+  color: var(--text-main);
+  min-width: 0;
+}
+
+.summary-row span,
+.summary-row label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* Transaction Discount & Payment Method: show full label names (no truncation) */
+.summary-row--transaction-discount,
+.summary-row--payment-method {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.summary-row__label--full {
+  flex-basis: 100%;
+  overflow: visible;
+  text-overflow: unset;
+  white-space: normal;
+  min-width: 0;
+  margin-bottom: 2px;
+}
+.summary-row--transaction-discount .summary-row__label--full {
+  display: block;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+/* Visible shortcut badge in summary (Transaction Discount, Payment Method) */
+.sales-right-panel .sales-shortcut-kbd {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  margin-left: 6px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: var(--shadow-sm);
+  letter-spacing: 0.02em;
+}
+
+/* Keep F and P shortcut badges visible inside Fixed/% buttons (override button text color) */
+.sales-right-panel .summary-row button .sales-shortcut-kbd {
+  color: #fff !important;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.summary-total {
+  font-weight: 700;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  color: var(--text-main);
+  border-top: 2px solid var(--border-medium);
+  margin-top: clamp(8px, 1.5vw, 12px);
+  padding-top: clamp(8px, 1.5vw, 12px);
+}
+
+/* Complete Sale Button */
+.complete-sale-button {
+  width: 100%;
+  padding: clamp(12px, 2.5vw, 16px);
+  background: linear-gradient(135deg, var(--success) 0%, var(--primary-dark) 100%);
+  color: #fff;
+  border: none;
+  border-radius: clamp(8px, 1.5vw, 12px);
+  font-size: clamp(1rem, 2vw, 1.125rem);
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  margin-top: clamp(12px, 2vw, 20px);
+  min-height: clamp(44px, 8vw, 56px);
+}
+
+.complete-sale-button:hover:not(:disabled) {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4);
+}
+
+.complete-sale-button:disabled {
+  background: var(--text-muted);
+  color: #fff;
+  cursor: not-allowed;
+}
+
+/* Return Mode Banner */
+.return-mode-banner {
+  background-color: var(--danger);
+  color: #fff;
+  padding: clamp(10px, 2vw, 14px) clamp(16px, 3vw, 24px);
+  text-align: center;
+  font-weight: 700;
+  font-size: clamp(1rem, 2.5vw, 1.25rem);
+  box-shadow: var(--shadow-md);
+  margin-bottom: clamp(12px, 2vw, 16px);
+  border-radius: clamp(6px, 1vw, 10px);
+  grid-column: 1 / -1;
+}
+
+/* Shortcut Badge */
+.shortcut-badge {
+  padding: clamp(3px, 0.6vw, 5px) clamp(6px, 1.2vw, 8px);
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  color: #fff;
+  border-radius: clamp(4px, 0.8vw, 6px);
+  font-size: clamp(0.625rem, 1vw, 0.75rem);
+  font-weight: 800;
+  font-family: monospace;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Stock Status Indicators */
+.stock-indicator {
+  font-size: clamp(0.65rem, 1.2vw, 0.75rem);
+  font-weight: 600;
+  padding: clamp(2px, 0.4vw, 4px) clamp(6px, 1.2vw, 8px);
+  border-radius: clamp(4px, 0.8vw, 6px);
+  display: inline-block;
+  margin-top: clamp(4px, 0.8vw, 6px);
+}
+
+.stock-indicator.in-stock {
+  background-color: hsl(150, 40%, 90%);
+  color: hsl(150, 70%, 25%);
+  border: 1px solid hsl(150, 50%, 80%);
+}
+
+[data-theme='dark'] .stock-indicator.in-stock {
+  background-color: hsl(150, 40%, 22%);
+  color: hsl(150, 50%, 75%);
+  border-color: hsl(150, 40%, 30%);
+}
+
+.stock-indicator.low-stock {
+  background-color: hsl(35, 80%, 92%);
+  color: hsl(35, 90%, 30%);
+  border: 1px solid hsl(35, 80%, 82%);
+}
+
+[data-theme='dark'] .stock-indicator.low-stock {
+  background-color: hsl(35, 50%, 22%);
+  color: hsl(35, 70%, 75%);
+  border-color: hsl(35, 50%, 30%);
+}
+
+.stock-indicator.out-of-stock {
+  background-color: hsl(0, 60%, 94%);
+  color: hsl(0, 70%, 35%);
+  border: 1px solid hsl(0, 60%, 85%);
+}
+
+[data-theme='dark'] .stock-indicator.out-of-stock {
+  background-color: hsl(0, 40%, 22%);
+  color: hsl(0, 60%, 80%);
+  border-color: hsl(0, 40%, 30%);
+}
+
+.stock-indicator.unknown {
+  background-color: var(--secondary);
+  color: var(--text-muted);
+  border: 1px solid var(--border-light);
+}
+
+.product-stock-info {
+  margin-top: clamp(4px, 0.8vw, 6px);
+  min-height: clamp(20px, 3vw, 24px);
+  display: flex;
+  align-items: center;
+}
+
+/* ============================================
+   MEDIA QUERIES
+   ============================================ */
+
+/* Mobile: < 768px - reduced sizes so no scrollbars needed */
+@media (max-width: 767px) {
+  .sales-screen-container {
+    grid-template-columns: 1fr;
+    gap: clamp(6px, 2vw, 12px);
+    padding: clamp(6px, 2vw, 12px);
+  }
+
+  .sales-left-panel {
+    order: 1;
+    padding: clamp(6px, 1.5vw, 12px);
+    gap: clamp(6px, 1.5vw, 12px);
+  }
+
+  .sales-center-panel {
+    order: 2;
+    min-height: clamp(260px, 45vh, 360px);
+    padding: clamp(6px, 1.5vw, 12px);
+  }
+
+  .sales-right-panel {
+    order: 3;
+    padding: clamp(6px, 1.5vw, 12px);
+  }
+
+  .top-selling-grid {
+    grid-template-columns: 1fr;
+    max-height: clamp(140px, 28vh, 260px);
+    gap: clamp(4px, 1vw, 8px);
+  }
+
+  .quick-actions-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cart-table {
+    font-size: clamp(0.7rem, 1.8vw, 0.8125rem);
+  }
+
+  .cart-table th,
+  .cart-table td {
+    padding: clamp(4px, 1.5vw, 8px);
+  }
+}
+
+/* Tablet: 768px - 1024px - tighter so no scrollbars */
+@media (min-width: 768px) and (max-width: 1024px) {
+  .sales-screen-container {
+    grid-template-columns: 1fr 2fr;
+    gap: clamp(8px, 1.5vw, 14px);
+  }
+
+  .sales-left-panel {
+    grid-column: 1;
+    grid-row: 1 / 3;
+  }
+
+  .sales-center-panel {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .sales-right-panel {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .top-selling-grid {
+    grid-template-columns: repeat(2, 1fr);
+    max-height: clamp(180px, 32vh, 320px);
+  }
+
+  .quick-actions-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Desktop: > 1024px - columns can shrink (min 0); left (scan) panel narrower */
+@media (min-width: 1025px) {
+  .sales-screen-container {
+    /* Wider left panel, narrower summary */
+    grid-template-columns: minmax(0, 360px) minmax(0, 1fr) minmax(0, 300px);
+    gap: clamp(16px, 2.5vw, 24px);
+    max-width: 1600px;
+    margin: 0 auto;
+    padding-bottom: clamp(80px, 10vw, 90px);
+  }
+
+  /* Screen B: scan & manual area - reduced width */
+  .sales-screen-container:has(.sales-left-panel.glass-panel) {
+    grid-template-columns: minmax(0, 420px) minmax(0, 1fr) minmax(0, 300px);
+  }
+
+  .sales-left-panel {
+    min-width: 0;
+  }
+
+  .sales-left-panel.glass-panel {
+    min-width: 0;
+  }
+
+  .sales-center-panel {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .sales-right-panel {
+    min-width: 0;
+  }
+
+  .top-selling-grid {
+    grid-template-columns: repeat(2, 1fr);
+    max-height: clamp(350px, 55vh, 450px);
+  }
+
+  .quick-actions-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Large Desktop: > 1440px - left (scan) panel kept narrower */
+@media (min-width: 1441px) {
+  .sales-screen-container {
+    grid-template-columns: minmax(0, 380px) minmax(0, 1fr) minmax(0, 320px);
+    gap: clamp(20px, 3vw, 28px);
+  }
+
+  .sales-screen-container:has(.sales-left-panel.glass-panel) {
+    grid-template-columns: minmax(0, 460px) minmax(0, 1fr) minmax(0, 320px);
+  }
+
+  .top-selling-grid {
+    max-height: clamp(400px, 60vh, 500px);
+  }
+}
+
+/* Ensure images/icons maintain aspect ratio */
+.sales-icon,
+.sales-image {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
+  aspect-ratio: 1 / 1;
+}
+
+/* Out of Stock Item Styling */
+.out-of-stock-item {
+  background-color: #fee2e2 !important;
+  border-left: 4px solid #dc2626 !important;
+  opacity: 0.8;
+}
+
+.out-of-stock-item td {
+  color: #991b1b !important;
+}
+
+/* Barcode Scan Timestamp Styling */
+.sales-text-small div[style*="color: rgb(79, 70, 229)"] {
+  background-color: #eef2ff;
+  padding: 1px 4px;
+  border-radius: 3px;
+  display: inline-block;
+  border-left: 2px solid #4f46e5;
+}

@@ -52,6 +52,10 @@
     "search": {
         "placeholder": "සොයන්න... (Alt+Q)"
     },
+    "masters": {
+        "subtitle": "මාස්ටර් දත්ත කළමනාකරණය කරන්න",
+        "salesType": "විකුණුම් වර්ගය"
+    },
     "dataActions": {
         "navigate": "යාත්‍රණය",
         "view": "බලන්න",
@@ -99,6 +103,11 @@
     "sales": {
         "title": "විකුණුම් තිරය",
         "barcode": "බාර්කෝඩ් / සෙවීම",
+        "vehicleType": "වාහන වර්ගය",
+        "vehicleNumber": "වාහන අංකය",
+        "vehicleNumberPlaceholder": "ABC-1234",
+        "currentKm": "වත්මන් KM",
+        "currentKmPlaceholder": "0",
         "quantity": "ප්‍රමාණය",
         "addToCart": "කරත්තයට එකතු කරන්න",
         "cart": "කරත්තය",
@@ -617,6 +626,7 @@
         "returnReceipt": "ආපසු භාරගැනීමේ රිසිට්පත",
         "salesReceipt": "විකුණුම් රිසිට්පත",
         "invoice": "ඉන්වොයිසිය",
+        "transactionId": "ගනුදෙනු අංකය",
         "date": "දිනය",
         "time": "වේලාව",
         "cashier": "කැෂියර්",

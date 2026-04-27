@@ -43,7 +43,7 @@ export default function MastersScreen() {
           <div style={{ padding: '0.5rem 2rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '0.95rem', fontWeight: 800 }}>{t('navigation.masters') || 'Masters'}</span>
             <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-              Manage master data
+              {t('masters.subtitle') || 'Manage master data'}
             </span>
           </div>
           <div className="top-tab-bar">

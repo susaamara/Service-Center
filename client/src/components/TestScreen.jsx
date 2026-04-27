@@ -234,15 +234,15 @@ const TestScreen = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', backgroundColor: '#f5f5f5', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)', overflow: 'hidden' }}>
       {/* Main Content Area */}
       <div style={{ flex: 1, padding: '16px', overflow: 'auto', marginBottom: '60px' }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
           <h2 style={{ textAlign: 'center', marginBottom: '20px' }}>{settings.storeName} - Transaction Test</h2>
-                    <p style={{ textAlign: 'center', marginBottom: '16px', color: '#666' }}>{settings.storeAddress} | {settings.storePhone}</p>
+                    <p style={{ textAlign: 'center', marginBottom: '16px', color: 'var(--text-muted)' }}>{settings.storeAddress} | {settings.storePhone}</p>
           
           {/* Barcode Input Section */}
-          <div style={{ backgroundColor: 'white', borderRadius: '8px', padding: '16px', marginBottom: '16px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
+          <div style={{ backgroundColor: 'var(--bg-card)', borderRadius: 'var(--radius-md)', padding: '16px', marginBottom: '16px', boxShadow: 'var(--shadow-md)', border: '1px solid var(--border-light)' }}>
             <h3 style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <svg style={{ width: '20px', height: '20px' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
@@ -260,9 +260,11 @@ const TestScreen = () => {
                 style={{
                   flex: 1,
                   padding: '10px',
-                  border: '1px solid #ccc',
+                  border: '1px solid var(--border-light)',
                   borderRadius: '4px',
-                  fontSize: '16px'
+                  fontSize: '16px',
+                  backgroundColor: 'var(--bg-main)',
+                  color: 'var(--text-main)'
                 }}
                 autoFocus
               />
@@ -277,9 +279,11 @@ const TestScreen = () => {
                   style={{
                     width: '70px',
                     padding: '6px',
-                    border: '1px solid #ccc',
+                    border: '1px solid var(--border-light)',
                     borderRadius: '4px',
-                    fontSize: '14px'
+                    fontSize: '14px',
+                    backgroundColor: 'var(--bg-main)',
+                    color: 'var(--text-main)'
                   }}
                   disabled={isProcessing}
                 />
@@ -288,7 +292,7 @@ const TestScreen = () => {
                 onClick={() => handleBarcodeAutoSubmit(barcode)}
                 style={{
                   padding: '10px 16px',
-                  backgroundColor: '#4f46e5',
+                  backgroundColor: 'var(--primary)',
                   color: 'white',
                   border: 'none',
                   borderRadius: '4px',
@@ -305,14 +309,14 @@ const TestScreen = () => {
           {/* Transaction Summary */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
             {/* Current Transaction */}
-            <div style={{ backgroundColor: 'white', borderRadius: '8px', padding: '16px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
+            <div style={{ backgroundColor: 'var(--bg-card)', borderRadius: 'var(--radius-md)', padding: '16px', boxShadow: 'var(--shadow-md)', border: '1px solid var(--border-light)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                 <h3 style={{ margin: 0 }}>Current Transaction</h3>
-                <div style={{ fontSize: '14px', color: '#666' }}>{cart.length} {cart.length === 1 ? 'item' : 'items'} in cart</div>
+                <div style={{ fontSize: '14px', color: 'var(--text-muted)' }}>{cart.length} {cart.length === 1 ? 'item' : 'items'} in cart</div>
               </div>
               
               {cart.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '20px', color: '#999' }}>
+                <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)' }}>
                   <p>No items in cart</p>
                   <p style={{ fontSize: '14px' }}>Scan a barcode to begin</p>
                 </div>
@@ -320,7 +324,7 @@ const TestScreen = () => {
                 <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
-                      <tr style={{ borderBottom: '2px solid #eee' }}>
+                      <tr style={{ borderBottom: '2px solid var(--border-light)' }}>
                         <th style={{ textAlign: 'left', padding: '8px', fontSize: '14px' }}>Product</th>
                         <th style={{ textAlign: 'right', padding: '8px', fontSize: '14px' }}>Price</th>
                         <th style={{ textAlign: 'center', padding: '8px', fontSize: '14px' }}>Qty</th>
@@ -331,8 +335,8 @@ const TestScreen = () => {
                         <tr 
                           key={`${item.id}-${index}`} 
                           style={{ 
-                            borderBottom: '1px solid #eee',
-                            backgroundColor: focusedRow === index ? '#f0f9ff' : 'transparent',
+                            borderBottom: '1px solid var(--border-light)',
+                            backgroundColor: focusedRow === index ? 'var(--primary-subtle)' : 'transparent',
                             cursor: 'pointer'
                           }}
                           onClick={() => setFocusedRow(index)}
@@ -349,7 +353,7 @@ const TestScreen = () => {
             </div>
 
             {/* Summary */}
-            <div style={{ backgroundColor: 'white', borderRadius: '8px', padding: '16px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
+            <div style={{ backgroundColor: 'var(--bg-card)', borderRadius: 'var(--radius-md)', padding: '16px', boxShadow: 'var(--shadow-md)', border: '1px solid var(--border-light)' }}>
               <h3 style={{ margin: '0 0 16px 0' }}>Transaction Summary</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -364,22 +368,24 @@ const TestScreen = () => {
                   <span>Discount:</span>
                   <span>-{settings.currency === 'RS' ? 'Rs' : settings.currency}{Number(discount || 0).toFixed(2)}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 'bold', borderTop: '1px solid #eee', paddingTop: 'clamp(6px, 1.2vw, 10px)', marginTop: 'clamp(6px, 1.2vw, 10px)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 'bold', borderTop: '1px solid var(--border-light)', paddingTop: 'clamp(6px, 1.2vw, 10px)', marginTop: 'clamp(6px, 1.2vw, 10px)' }}>
                   <span>Total:</span>
                   <span>{settings.currency === 'RS' ? 'Rs' : settings.currency}{Number(netTotal || 0).toFixed(2)}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 'clamp(8px, 1.6vw, 12px)', paddingTop: 'clamp(6px, 1.2vw, 10px)', borderTop: '1px dashed #eee' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 'clamp(8px, 1.6vw, 12px)', paddingTop: 'clamp(6px, 1.2vw, 10px)', borderTop: '1px dashed var(--border-light)' }}>
                   <span>Payment Method:</span>
                   <select 
                     value={paymentMethod}
                     onChange={(e) => setPaymentMethod(e.target.value)}
                     style={{
-                      border: '1px solid #ddd',
+                      border: '1px solid var(--border-light)',
                       borderRadius: '4px',
                       padding: 'clamp(4px, 0.8vw, 6px)',
                       fontSize: 'clamp(12px, 2.4vw, 14px)',
                       cursor: 'pointer',
-                      minWidth: 'clamp(80px, 15vw, 120px)'
+                      minWidth: 'clamp(80px, 15vw, 120px)',
+                      backgroundColor: 'var(--bg-main)',
+                      color: 'var(--text-main)'
                     }}
                   >
                     <option value="cash">Cash</option>
@@ -394,7 +400,7 @@ const TestScreen = () => {
                 style={{
                   width: '100%',
                   padding: '12px',
-                  backgroundColor: cart.length > 0 ? '#10b981' : '#ccc',
+                  backgroundColor: cart.length > 0 ? 'var(--success)' : 'var(--border-light)',
                   color: 'white',
                   border: 'none',
                   borderRadius: '4px',

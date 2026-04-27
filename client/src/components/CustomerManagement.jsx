@@ -306,10 +306,10 @@ const CustomerManagement = () => {
       {/* View modal */}
       {viewingCustomer && (
         <div className="modal-overlay" onClick={() => setViewingCustomer(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
-          <div className="modal-container" onClick={e => e.stopPropagation()} style={{ maxWidth: 500, width: '90%', background: 'white', borderRadius: 12, padding: 24, boxShadow: '0 8px 32px rgba(0,0,0,0.2)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, borderBottom: '1px solid #eee', paddingBottom: 12 }}>
+          <div className="modal-container" onClick={e => e.stopPropagation()} style={{ maxWidth: 500, width: '90%', background: 'var(--bg-card)', color: 'var(--text-main)', border: '1px solid var(--border-light)', borderRadius: 12, padding: 24, boxShadow: 'var(--shadow-lg)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, borderBottom: '1px solid var(--border-light)', paddingBottom: 12 }}>
               <h3 style={{ margin: 0 }}>{t('common.view')} - {viewingCustomer.name}</h3>
-              <button onClick={() => setViewingCustomer(null)} style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: '#666' }}>×</button>
+              <button onClick={() => setViewingCustomer(null)} style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: 'var(--text-muted)' }}>×</button>
             </div>
             <div style={{ display: 'grid', gap: 12, fontSize: 14 }}>
               <div><strong>{t('customers.name')}:</strong> {viewingCustomer.name}</div>
@@ -329,27 +329,27 @@ const CustomerManagement = () => {
       {/* Add/Edit form modal */}
       {showFormModal && (
         <div className="modal-overlay" onClick={() => setShowFormModal(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
-          <div className="modal-container" onClick={e => e.stopPropagation()} style={{ maxWidth: 480, width: '90%', background: 'white', borderRadius: 12, padding: 24, boxShadow: '0 8px 32px rgba(0,0,0,0.2)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, borderBottom: '1px solid #eee', paddingBottom: 12 }}>
+          <div className="modal-container" onClick={e => e.stopPropagation()} style={{ maxWidth: 480, width: '90%', background: 'var(--bg-card)', color: 'var(--text-main)', border: '1px solid var(--border-light)', borderRadius: 12, padding: 24, boxShadow: 'var(--shadow-lg)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, borderBottom: '1px solid var(--border-light)', paddingBottom: 12 }}>
               <h3 style={{ margin: 0 }}>{editingCustomer ? t('customers.editCustomer') : t('customers.addCustomer')}</h3>
-              <button onClick={() => setShowFormModal(false)} style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: '#666' }}>×</button>
+              <button onClick={() => setShowFormModal(false)} style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: 'var(--text-muted)' }}>×</button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
                 <label style={{ display: 'block', marginBottom: 4, fontSize: 12, fontWeight: 600 }}>{t('customers.name') || 'Name'} *</label>
-                <input type="text" value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} style={{ width: '100%', padding: '8px 12px', border: '1px solid #e5e7eb', borderRadius: 8, boxSizing: 'border-box' }} />
+                <input type="text" value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', background: 'var(--bg-main)', color: 'var(--text-main)', borderRadius: 8, boxSizing: 'border-box' }} />
               </div>
               <div>
                 <label style={{ display: 'block', marginBottom: 4, fontSize: 12, fontWeight: 600 }}>{t('customers.phone') || 'Phone'}</label>
-                <input type="text" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} style={{ width: '100%', padding: '8px 12px', border: '1px solid #e5e7eb', borderRadius: 8, boxSizing: 'border-box' }} />
+                <input type="text" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', background: 'var(--bg-main)', color: 'var(--text-main)', borderRadius: 8, boxSizing: 'border-box' }} />
               </div>
               <div>
                 <label style={{ display: 'block', marginBottom: 4, fontSize: 12, fontWeight: 600 }}>{t('customers.email') || 'Email'}</label>
-                <input type="email" value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} style={{ width: '100%', padding: '8px 12px', border: '1px solid #e5e7eb', borderRadius: 8, boxSizing: 'border-box' }} />
+                <input type="email" value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', background: 'var(--bg-main)', color: 'var(--text-main)', borderRadius: 8, boxSizing: 'border-box' }} />
               </div>
               <div>
                 <label style={{ display: 'block', marginBottom: 4, fontSize: 12, fontWeight: 600 }}>{t('customers.address') || 'Address'}</label>
-                <textarea rows={3} value={formData.address} onChange={e => setFormData({ ...formData, address: e.target.value })} style={{ width: '100%', padding: '8px 12px', border: '1px solid #e5e7eb', borderRadius: 8, boxSizing: 'border-box', resize: 'vertical' }} />
+                <textarea rows={3} value={formData.address} onChange={e => setFormData({ ...formData, address: e.target.value })} style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', background: 'var(--bg-main)', color: 'var(--text-main)', borderRadius: 8, boxSizing: 'border-box', resize: 'vertical' }} />
               </div>
               <div>
                 <label style={{ display: 'block', marginBottom: 4, fontSize: 12, fontWeight: 600 }}>Vehicles</label>
@@ -358,7 +358,7 @@ const CustomerManagement = () => {
                   value={formData.vehicleNumbers}
                   onChange={e => setFormData({ ...formData, vehicleNumbers: e.target.value })}
                   placeholder="ABC-1234, XYZ-9999"
-                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #e5e7eb', borderRadius: 8, boxSizing: 'border-box' }}
+                  style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', background: 'var(--bg-main)', color: 'var(--text-main)', borderRadius: 8, boxSizing: 'border-box' }}
                 />
               </div>
             </div>

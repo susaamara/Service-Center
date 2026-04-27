@@ -2,6 +2,10 @@
     "search": {
         "placeholder": "Soyanna... (Alt+Q)"
     },
+    "masters": {
+        "subtitle": "Master data manage karanna",
+        "salesType": "Sales type"
+    },
     "dataActions": {
         "navigate": "Yathranaya",
         "view": "Balanna",
@@ -62,6 +66,11 @@
     "sales": {
         "title": "Wikunum Thiraya",
         "barcode": "Barcode / Sewima",
+        "vehicleType": "Vehicle type",
+        "vehicleNumber": "Vehicle number",
+        "vehicleNumberPlaceholder": "ABC-1234",
+        "currentKm": "Current KM",
+        "currentKmPlaceholder": "0",
         "quantity": "Pramanaya",
         "addToCart": "Karathtayata Ekatu Karanna",
         "cart": "Karathtaya",
@@ -450,6 +459,7 @@
         "returnReceipt": "RETURN RECEIPT",
         "salesReceipt": "SALES RECEIPT",
         "invoice": "Invoice",
+        "transactionId": "Transaction ID",
         "date": "DINAYA",
         "time": "WELAWA",
         "cashier": "CASHIER",

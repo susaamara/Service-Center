@@ -202,7 +202,7 @@ const SaleDetailModal = ({ isOpen, onClose, sale, onUpdate, settings }) => {
 
             {showReceipt && (
                 <div className="modal-overlay" style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1200, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                    <div className="receipt-modal" style={{ backgroundColor: 'white', padding: '20px', borderRadius: '8px', maxWidth: '400px', width: '90%' }}>
+                    <div className="receipt-modal" style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-main)', padding: '20px', borderRadius: 'var(--radius-lg)', maxWidth: '400px', width: '90%', border: '1px solid var(--border-light)' }}>
                         <ReceiptPrinter
                             saleData={sale}
                             businessInfo={businessInfo}

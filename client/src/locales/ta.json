@@ -2,6 +2,10 @@
     "search": {
         "placeholder": "தேடு... (Alt+Q)"
     },
+    "masters": {
+        "subtitle": "மாஸ்டர் தரவை நிர்வகிக்கவும்",
+        "salesType": "விற்பனை வகை"
+    },
     "common": {
         "save": "சேமி",
         "cancel": "ரத்து செய்",
@@ -53,6 +57,11 @@
     "sales": {
         "title": "விற்பனை திரை",
         "barcode": "பார்கோட் / தேடல்",
+        "vehicleType": "வாகன வகை",
+        "vehicleNumber": "வாகன எண்",
+        "vehicleNumberPlaceholder": "ABC-1234",
+        "currentKm": "தற்போதைய KM",
+        "currentKmPlaceholder": "0",
         "quantity": "அளவு",
         "addToCart": "கார்ட்டில் சேர்",
         "cart": "கார்ட்",

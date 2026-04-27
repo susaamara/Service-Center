@@ -1940,7 +1940,7 @@ const SalesScreen = ({ isOpen, onClose }) => {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10, alignItems: 'end' }}>
                 <div style={{ flex: '1 1 180px', minWidth: 180 }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6 }}>
-                    Vehicle type
+                    {t('sales.vehicleType') || 'Vehicle type'}
                   </div>
                   <select
                     value={quickVehicleTypeId}
@@ -1948,7 +1948,7 @@ const SalesScreen = ({ isOpen, onClose }) => {
                     className="sales-barcode-scan-field"
                     style={{ paddingTop: 8, paddingBottom: 8, minHeight: 40, fontSize: 15 }}
                   >
-                    <option value="">—</option>
+                    <option value="">{t('common.none') || '—'}</option>
                     {vehicleTypes.map((vt) => (
                       <option key={vt.id} value={String(vt.id)}>
                         {(vt.icon || '').toString().trim() ? `${vt.icon} ` : ''}{vt.name}
@@ -1959,7 +1959,7 @@ const SalesScreen = ({ isOpen, onClose }) => {
 
                 <div style={{ flex: '2 1 200px', minWidth: 200 }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6 }}>
-                    Vehicle number
+                    {t('sales.vehicleNumber') || 'Vehicle number'}
                   </div>
                   <div style={{ position: 'relative' }}>
                     <input
@@ -1999,7 +1999,7 @@ const SalesScreen = ({ isOpen, onClose }) => {
                           setVehicleSuggestionIndex(-1);
                         }
                       }}
-                      placeholder="ABC-1234"
+                      placeholder={t('sales.vehicleNumberPlaceholder') || 'ABC-1234'}
                       className="sales-barcode-scan-field"
                       style={{ paddingTop: 8, paddingBottom: 8 }}
                     />
@@ -2046,14 +2046,14 @@ const SalesScreen = ({ isOpen, onClose }) => {
 
                 <div style={{ flex: '1 1 120px', minWidth: 120 }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6 }}>
-                    Current KM
+                    {t('sales.currentKm') || 'Current KM'}
                   </div>
                   <input
                     type="number"
                     min="0"
                     value={quickCurrentKm}
                     onChange={(e) => setQuickCurrentKm(e.target.value)}
-                    placeholder="0"
+                    placeholder={t('sales.currentKmPlaceholder') || '0'}
                     className="sales-barcode-scan-field"
                     style={{ paddingTop: 8, paddingBottom: 8 }}
                   />

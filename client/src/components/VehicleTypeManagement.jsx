@@ -188,19 +188,19 @@ export default function VehicleTypeManagement() {
 
       {showForm && (
         <div className="modal-overlay" onClick={() => setShowForm(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
-          <div className="modal-container" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520, width: '92%', background: 'white', borderRadius: 12, padding: 24, boxShadow: '0 8px 32px rgba(0,0,0,0.2)' }}>
+          <div className="modal-container" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520, width: '92%', background: 'var(--bg-card)', color: 'var(--text-main)', border: '1px solid var(--border-light)', borderRadius: 12, padding: 24, boxShadow: 'var(--shadow-lg)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <h3 style={{ margin: 0 }}>{editing ? 'Edit Vehicle Type' : 'Add Vehicle Type'}</h3>
-              <button onClick={() => setShowForm(false)} style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: '#666' }}>×</button>
+              <button onClick={() => setShowForm(false)} style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: 'var(--text-muted)' }}>×</button>
             </div>
             <div style={{ display: 'grid', gap: 12 }}>
               <div>
                 <label style={{ display: 'block', marginBottom: 6, fontSize: 12, fontWeight: 700 }}>Name *</label>
-                <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ width: '100%', padding: '10px 12px', border: '1px solid #e5e7eb', borderRadius: 8 }} />
+                <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border-light)', background: 'var(--bg-main)', color: 'var(--text-main)', borderRadius: 8 }} />
               </div>
               <div>
                 <label style={{ display: 'block', marginBottom: 6, fontSize: 12, fontWeight: 700 }}>Icon (emoji)</label>
-                <input value={form.icon} onChange={(e) => setForm({ ...form, icon: e.target.value })} placeholder="🚗" style={{ width: '100%', padding: '10px 12px', border: '1px solid #e5e7eb', borderRadius: 8 }} />
+                <input value={form.icon} onChange={(e) => setForm({ ...form, icon: e.target.value })} placeholder="🚗" style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border-light)', background: 'var(--bg-main)', color: 'var(--text-main)', borderRadius: 8 }} />
                 <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {ICON_OPTIONS.map((ic) => (
                     <button

@@ -23,14 +23,17 @@ const Receipt = ({ saleData, businessInfo, currency = 'USD', settings = {}, show
   const thermal = isThermalReceiptLayout(settings);
   const doc = !thermal;
   const paperW = getReceiptPaperWidth(settings);
+  const receiptFont = thermal ? '12px' : '14px';
+  const compactPad = thermal ? '1.5mm' : '18mm';
+  const compactLineHeight = thermal ? '1.25' : '1.45';
   return (
     <div className="receipt-container" style={{
       fontFamily: "'Inter', 'Segoe UI', Roboto, sans-serif",
-      fontSize: thermal ? '12px' : '14px',
+      fontSize: receiptFont,
       width: paperW,
       margin: thermal ? '0' : '0 auto',
-      padding: thermal ? '2mm' : '18mm',
-      lineHeight: '1.45',
+      padding: compactPad,
+      lineHeight: compactLineHeight,
       backgroundColor: '#fff',
       color: '#000',
       boxSizing: 'border-box',
@@ -50,7 +53,7 @@ const Receipt = ({ saleData, businessInfo, currency = 'USD', settings = {}, show
                 maxWidth: thermal ? '60mm' : '100mm',
                 maxHeight: thermal ? '25mm' : '35mm',
                 objectFit: 'contain',
-                marginBottom: '5px'
+                marginBottom: thermal ? '2px' : '5px'
               }}
             />
           </div>
@@ -58,44 +61,58 @@ const Receipt = ({ saleData, businessInfo, currency = 'USD', settings = {}, show
 
         {/* Header: logo only (company details moved to footer) */}
 
-        <div style={{ borderTop: thermal ? '1px dashed #000' : '2px solid #333', margin: thermal ? '10px 0' : '14px 0' }}></div>
+        <div style={{ borderTop: thermal ? '1px dashed #000' : '2px solid #333', margin: thermal ? '6px 0' : '14px 0' }}></div>
 
         {/* Transaction Info */}
-        <div style={{ marginBottom: doc ? '14px' : '10px' }}>
-          <h2 style={{ textAlign: 'center', fontSize: thermal ? '14px' : '16px', fontWeight: 'bold', margin: '0 0 10px 0' }}>
+        <div style={{ marginBottom: doc ? '14px' : '6px' }}>
+          <h2 style={{ textAlign: 'center', fontSize: thermal ? '13px' : '16px', fontWeight: 'bold', margin: '0 0 6px 0' }}>
             {String(saleData.type || '').toLowerCase() === 'return'
               ? t('receipt.returnReceipt', { defaultValue: 'Return receipt' })
               : (String(saleData.type || '').toLowerCase() === 'quotation'
                   ? t('receipt.quotationReceipt', { defaultValue: 'Quotation' })
                   : t('receipt.salesReceipt', { defaultValue: 'Sales receipt' }))}
           </h2>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: thermal ? '11px' : '12px', gap: '8px', flexWrap: 'wrap' }}>
-            <span>{t('receipt.transactionId')}: {saleData.transactionId || saleData.id || `TXN-${Date.now()}`}</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: thermal ? '10.5px' : '12px', gap: '8px', flexWrap: 'wrap' }}>
+            <span>{t('receipt.transactionId', { defaultValue: 'Transaction ID' })}: {saleData.transactionId || saleData.id || `TXN-${Date.now()}`}</span>
             <span>{t('receipt.date')}: {new Date(saleData.createdAt || Date.now()).toLocaleDateString()}</span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: thermal ? '11px' : '12px', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: thermal ? '10.5px' : '12px', gap: '8px', flexWrap: 'wrap', marginTop: thermal ? '2px' : '4px' }}>
             <span>{t('receipt.cashier')}: {saleData.user?.username || t('receipt.admin')}</span>
             <span>{t('receipt.time')}: {new Date(saleData.createdAt || Date.now()).toLocaleTimeString()}</span>
           </div>
           {(saleData.customerName || saleData.customerPhone || saleData.customerEmail || saleData.customerAddress || saleData.customerNotes) && (
-            <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: thermal ? '1px dashed #000' : '1px solid #ccc', fontSize: thermal ? '11px' : '12px', textAlign: 'left' }}>
-              <div style={{ fontWeight: '700', marginBottom: '4px' }}>{t('customers.customer', 'Customer')}</div>
-              {saleData.customerName && <div>{saleData.customerName}</div>}
-              {saleData.customerPhone && <div>{t('customers.phone')}: {saleData.customerPhone}</div>}
+            <div style={{ marginTop: thermal ? '6px' : '10px', paddingTop: thermal ? '6px' : '8px', borderTop: thermal ? '1px dashed #000' : '1px solid #ccc', fontSize: thermal ? '10.5px' : '12px', textAlign: 'left' }}>
+              <div style={{ fontWeight: '700', marginBottom: thermal ? '2px' : '4px' }}>{t('customers.customer', 'Customer')}</div>
+              {(saleData.customerName || saleData.customerPhone) && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                  {saleData.customerPhone && (
+                    <div style={{ whiteSpace: 'nowrap' }}>
+                      {t('customers.phone')}: {saleData.customerPhone}
+                    </div>
+                  )}
+                  {saleData.customerName && (
+                    <div style={{ fontWeight: '700' }}>
+                      {saleData.customerName}
+                    </div>
+                  )}
+                </div>
+              )}
               {saleData.customerEmail && <div>{t('customers.email')}: {saleData.customerEmail}</div>}
               {saleData.customerAddress && <div style={{ whiteSpace: 'pre-wrap' }}>{saleData.customerAddress}</div>}
               {saleData.customerNotes && <div style={{ marginTop: '4px', fontStyle: 'italic' }}>{saleData.customerNotes}</div>}
+              <div style={{ borderTop: thermal ? '1px dashed #000' : '1px solid #ccc', marginTop: thermal ? '6px' : '10px' }} />
             </div>
           )}
         </div>
 
-        <div style={{ borderTop: thermal ? '2px solid #000' : '2px solid #333', margin: '8px 0' }}></div>
+        <div style={{ borderTop: thermal ? '2px solid #000' : '2px solid #333', margin: thermal ? '6px 0' : '8px 0' }}></div>
 
         {/* Items Table */}
         <table style={{
           width: '100%',
           borderCollapse: 'collapse',
-          marginBottom: doc ? '14px' : '10px',
+          marginBottom: doc ? '14px' : '6px',
+          tableLayout: 'fixed',
           border: doc ? '1px solid #ccc' : 'none'
         }}>
           <thead>
@@ -103,24 +120,24 @@ const Receipt = ({ saleData, businessInfo, currency = 'USD', settings = {}, show
               borderBottom: doc ? '1px solid #ccc' : '1px solid #000',
               backgroundColor: doc ? '#f3f4f6' : 'transparent'
             }}>
-              <th style={{ textAlign: 'left', padding: doc ? '8px 6px' : '4px 0', fontSize: thermal ? '11px' : '12px', border: doc ? '1px solid #ddd' : 'none', fontWeight: '700' }}>{t('receipt.itemDesc')}</th>
-              <th style={{ textAlign: 'center', padding: doc ? '8px 6px' : '4px 0', fontSize: thermal ? '11px' : '12px', border: doc ? '1px solid #ddd' : 'none', fontWeight: '700' }}>{t('receipt.qty')}</th>
-              <th style={{ textAlign: 'right', padding: doc ? '8px 6px' : '4px 0', fontSize: thermal ? '11px' : '12px', border: doc ? '1px solid #ddd' : 'none', fontWeight: '700' }}>{t('receipt.disc')}</th>
-              <th style={{ textAlign: 'right', padding: doc ? '8px 6px' : '4px 0', fontSize: thermal ? '11px' : '12px', border: doc ? '1px solid #ddd' : 'none', fontWeight: '700' }}>{t('receipt.total')}</th>
+              <th style={{ width: thermal ? '60%' : '58%', textAlign: 'left', padding: doc ? '8px 6px' : '3px 0', fontSize: thermal ? '10.5px' : '12px', border: doc ? '1px solid #ddd' : 'none', fontWeight: '700' }}>{t('receipt.itemDesc')}</th>
+              <th style={{ width: thermal ? '10%' : '12%', textAlign: 'center', padding: doc ? '8px 6px' : '3px 0', fontSize: thermal ? '10.5px' : '12px', border: doc ? '1px solid #ddd' : 'none', fontWeight: '700', whiteSpace: 'nowrap' }}>{t('receipt.qty')}</th>
+              <th style={{ width: thermal ? '13%' : '15%', textAlign: 'right', padding: doc ? '8px 6px' : '3px 0', fontSize: thermal ? '10.5px' : '12px', border: doc ? '1px solid #ddd' : 'none', fontWeight: '700', whiteSpace: 'nowrap' }}>{t('receipt.disc')}</th>
+              <th style={{ width: thermal ? '17%' : '15%', textAlign: 'right', padding: doc ? '8px 6px' : '3px 0', fontSize: thermal ? '10.5px' : '12px', border: doc ? '1px solid #ddd' : 'none', fontWeight: '700', whiteSpace: 'nowrap' }}>{t('receipt.total')}</th>
             </tr>
           </thead>
           <tbody>
             {items.map((item, index) => (
               <tr key={index} style={{ borderBottom: doc ? '1px solid #eee' : 'none' }}>
                 <td style={{ padding: doc ? '8px 6px' : '6px 0', verticalAlign: 'top', border: doc ? '1px solid #eee' : 'none' }}>
-                  <div style={{ fontWeight: '600', fontSize: thermal ? '12px' : '13px' }}>{item.product?.name || item.name}</div>
-                  <div style={{ fontSize: thermal ? '10px' : '11px', color: '#444' }}>{formatPrice(item.unitPrice || item.price)} / unit</div>
+                  <div style={{ fontWeight: '700', fontSize: thermal ? '11.5px' : '13px', wordBreak: 'break-word' }}>{item.product?.name || item.name}</div>
+                  <div style={{ fontSize: thermal ? '9.5px' : '11px', color: '#444', marginTop: thermal ? 1 : 0 }}>{formatPrice(item.unitPrice || item.price)} / unit</div>
                 </td>
-                <td style={{ textAlign: 'center', padding: doc ? '8px 6px' : '6px 0', verticalAlign: 'top', fontSize: thermal ? '12px' : '13px', border: doc ? '1px solid #eee' : 'none' }}>{item.quantity}</td>
-                <td style={{ textAlign: 'right', padding: doc ? '8px 6px' : '6px 0', verticalAlign: 'top', fontSize: thermal ? '11px' : '12px', color: Number(item.discountAmount || item.discount || 0) > 0 ? '#000' : '#444', border: doc ? '1px solid #eee' : 'none' }}>
+                <td style={{ textAlign: 'center', padding: doc ? '8px 6px' : '6px 0', verticalAlign: 'top', fontSize: thermal ? '11.5px' : '13px', border: doc ? '1px solid #eee' : 'none', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{item.quantity}</td>
+                <td style={{ textAlign: 'right', padding: doc ? '8px 6px' : '6px 0', verticalAlign: 'top', fontSize: thermal ? '10.5px' : '12px', color: Number(item.discountAmount || item.discount || 0) > 0 ? '#000' : '#444', border: doc ? '1px solid #eee' : 'none', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                   {formatPrice(item.discountAmount || item.discount || 0)}
                 </td>
-                <td style={{ textAlign: 'right', padding: doc ? '8px 6px' : '6px 0', verticalAlign: 'top', fontWeight: '600', fontSize: thermal ? '12px' : '13px', border: doc ? '1px solid #eee' : 'none' }}>
+                <td style={{ textAlign: 'right', padding: doc ? '8px 6px' : '6px 0', verticalAlign: 'top', fontWeight: '700', fontSize: thermal ? '11.5px' : '13px', border: doc ? '1px solid #eee' : 'none', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                   {formatPrice((item.unitPrice || item.price) * item.quantity - (item.discountAmount || item.discount || 0))}
                 </td>
               </tr>
@@ -128,36 +145,36 @@ const Receipt = ({ saleData, businessInfo, currency = 'USD', settings = {}, show
           </tbody>
         </table>
 
-        <div style={{ borderTop: thermal ? '1px dashed #000' : '1px solid #ccc', margin: '8px 0' }}></div>
+        <div style={{ borderTop: thermal ? '1px dashed #000' : '1px solid #ccc', margin: thermal ? '6px 0' : '8px 0' }}></div>
 
         {/* Totals Section */}
         <div style={{ marginLeft: 'auto', width: '100%' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: thermal ? '2px' : '4px' }}>
             <span>{t('receipt.subtotal')}</span>
             <span>{formatPrice(subtotal)}</span>
           </div>
           {totalDiscount > 0 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: thermal ? '2px' : '4px' }}>
               <span>{t('receipt.discount')}</span>
               <span>-{formatPrice(totalDiscount)}</span>
             </div>
           )}
           {tax > 0 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: thermal ? '2px' : '4px' }}>
               <span>{t('receipt.tax')}</span>
               <span>{formatPrice(tax)}</span>
             </div>
           )}
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px', paddingTop: '8px', borderTop: thermal ? '2px solid #000' : '2px solid #333', fontWeight: '800', fontSize: thermal ? '16px' : '18px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: thermal ? '4px' : '6px', paddingTop: thermal ? '6px' : '8px', borderTop: thermal ? '2px solid #000' : '2px solid #333', fontWeight: '900', fontSize: thermal ? '15px' : '18px', fontVariantNumeric: 'tabular-nums' }}>
             <span>{t('receipt.total')}</span>
             <span>{formatPrice(netTotal)}</span>
           </div>
         </div>
 
-        <div style={{ borderTop: thermal ? '1px dashed #000' : '1px solid #ccc', margin: '12px 0' }}></div>
+        <div style={{ borderTop: thermal ? '1px dashed #000' : '1px solid #ccc', margin: thermal ? '8px 0' : '12px 0' }}></div>
 
         {/* Payment & Change */}
-        <div style={{ marginBottom: '15px', fontSize: thermal ? '11px' : '12px' }}>
+        <div style={{ marginBottom: thermal ? '10px' : '15px', fontSize: thermal ? '10.5px' : '12px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span>{t('receipt.paymentMethod')}:</span>
             <span style={{ fontWeight: 'bold' }}>{(saleData.paymentMethod || 'CASH').toUpperCase()}</span>
@@ -180,7 +197,7 @@ const Receipt = ({ saleData, businessInfo, currency = 'USD', settings = {}, show
         <div style={{ textAlign: 'center', marginTop: doc ? '24px' : '20px' }}>
           {/* Company details BEFORE thank you line */}
           {(businessInfo.name || businessInfo.address || businessInfo.phone || businessInfo.email) && (
-            <div style={{ marginBottom: '12px', fontSize: thermal ? '10px' : '11px', color: '#111' }}>
+            <div style={{ marginBottom: thermal ? '8px' : '12px', fontSize: thermal ? '10px' : '11px', color: '#111' }}>
               {businessInfo.name && <div style={{ fontWeight: '800', textTransform: 'uppercase' }}>{businessInfo.name}</div>}
               {businessInfo.address && <div style={{ marginTop: 2, whiteSpace: 'pre-wrap' }}>{businessInfo.address}</div>}
               {businessInfo.phone && <div style={{ marginTop: 2 }}>Tel: {businessInfo.phone}</div>}
@@ -200,7 +217,7 @@ const Receipt = ({ saleData, businessInfo, currency = 'USD', settings = {}, show
           )}
         </div>
         {/* Feed area: blank space so paper advances before cut (thermal) */}
-        <div style={{ minHeight: thermal ? '25mm' : '15mm', marginTop: thermal ? '8mm' : '10px' }} aria-hidden="true" />
+        <div style={{ minHeight: thermal ? '10mm' : '15mm', marginTop: thermal ? '3mm' : '10px' }} aria-hidden="true" />
       </div>
     </div>
   );
@@ -272,7 +289,7 @@ const ReceiptPrinter = forwardRef(({ saleData, businessInfo = {}, currency = 'US
         }
         html, body { margin: 0 !important; padding: 0 !important; width: ${paperWidth} !important; min-height: 0 !important; background: #fff !important; font-family: 'Inter', 'Segoe UI', Roboto, sans-serif; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         .receipt-wrapper { width: ${paperWidth} !important; margin: 0 !important; padding: 0 !important; }
-        .receipt-container { width: 100% !important; padding: ${isThermalReceiptLayout(settings) ? '2mm' : '12mm'} !important; background: #fff !important; color: #000 !important; box-sizing: border-box !important; }
+        .receipt-container { width: 100% !important; padding: ${isThermalReceiptLayout(settings) ? '1.5mm' : '12mm'} !important; background: #fff !important; color: #000 !important; box-sizing: border-box !important; }
         table { width: 100%; border-collapse: collapse; }
         img { max-width: 100% !important; height: auto !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
       </style>

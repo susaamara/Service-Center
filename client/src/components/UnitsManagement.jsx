@@ -165,7 +165,7 @@ const UnitsManagement = () => {
       )}
       {showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
-          <div className="modal-container" onClick={(e) => e.stopPropagation()} style={{ background: 'white', padding: 24, borderRadius: 12, maxWidth: 400 }}>
+          <div className="modal-container" onClick={(e) => e.stopPropagation()} style={{ background: 'var(--bg-card)', color: 'var(--text-main)', padding: 24, borderRadius: 12, maxWidth: 400, border: '1px solid var(--border-light)' }}>
             <h4 style={{ margin: '0 0 1rem 0' }}>{editingUnit ? t('common.edit') : t('common.add')} Unit</h4>
             <form onSubmit={handleSave}>
               <div style={{ marginBottom: 12 }}>

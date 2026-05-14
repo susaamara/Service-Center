@@ -140,7 +140,7 @@ const salesReducer = (state, action) => {
     }
 
     case actionTypes.UPDATE_PRICE: {
-      const { id, price: newPrice, currentPrice } = action.payload;
+      const { id, price: newPrice, currentPrice, patch } = action.payload;
       const match = (item) => item.id === id && (currentPrice == null || currentPrice === '' || Number(item.price) === Number(currentPrice));
       let updated = false;
       return {
@@ -151,7 +151,7 @@ const salesReducer = (state, action) => {
             if (updated) return item;
             updated = true;
           }
-          return { ...item, price: Number(newPrice) };
+          return { ...item, ...(patch && typeof patch === 'object' ? patch : {}), price: Number(newPrice) };
         })
       };
     }
@@ -263,8 +263,8 @@ export const SalesProvider = ({ children }) => {
     }
   };
 
-  const updateItemPrice = (productId, newPrice, currentPrice) => {
-    dispatch({ type: actionTypes.UPDATE_PRICE, payload: { id: productId, price: newPrice, currentPrice } });
+  const updateItemPrice = (productId, newPrice, currentPrice, patch) => {
+    dispatch({ type: actionTypes.UPDATE_PRICE, payload: { id: productId, price: newPrice, currentPrice, patch } });
   };
 
   const updateItemDiscount = (productId, discount, linePrice) => {

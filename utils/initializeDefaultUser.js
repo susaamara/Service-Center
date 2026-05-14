@@ -37,6 +37,7 @@ const initializeDefaultUser = async () => {
       passwordHash,
       role: 'admin',
       firstName: 'Admin',
+      privileges: { superAdmin: false },
       isActive: true
     });
     console.log(`Default admin user created (username: "${username}"). Change the password after first login.`);

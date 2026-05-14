@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { get } from '../utils/api';
 
 const BarcodeTestScreen = () => {
   const [barcodeInput, setBarcodeInput] = useState('');
@@ -18,28 +19,14 @@ const BarcodeTestScreen = () => {
       console.log('Making API call for barcode:', barcode);
       console.log('Full API URL:', `/api/products/barcode/${barcode}`);
       
-      const response = await fetch(`/api/products/barcode/${barcode}`);
-      console.log('Full response object:', response);
-      console.log('Response status:', response.status);
-      console.log('Response ok:', response.ok);
-      
-      if (response.ok) {
-        const result = await response.json();
-        console.log('Parsed JSON result:', result);
-        
-        if (result.success && result.data) {
-          console.log('Successfully retrieved product:', result.data);
-          return result.data;
-        } else {
-          console.log('API call succeeded but no product data found');
-          return null;
-        }
-      } else {
-        console.log('API call failed with status:', response.status);
-        const errorText = await response.text();
-        console.log('Error response text:', errorText);
-        return null;
+      const result = await get(`/products/barcode/${barcode}`);
+      console.log('Parsed JSON result:', result);
+      if (result.success && result.data) {
+        console.log('Successfully retrieved product:', result.data);
+        return result.data;
       }
+      console.log('API call succeeded but no product data found');
+      return null;
     } catch (error) {
       console.error('Network error during API call:', error);
       console.error('Error details:', error.message);

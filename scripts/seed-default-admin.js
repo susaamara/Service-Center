@@ -6,6 +6,7 @@ require('dotenv').config();
 require('../models');
 const { sequelize } = require('../config/database');
 const { initializeDefaultSettings } = require('../utils/initializeSettings');
+const { initializeDefaultSuperAdmin } = require('../utils/initializeDefaultSuperAdmin');
 const { initializeDefaultUser } = require('../utils/initializeDefaultUser');
 
 (async () => {
@@ -14,6 +15,7 @@ const { initializeDefaultUser } = require('../utils/initializeDefaultUser');
     const useAlter = process.env.NODE_ENV !== 'production';
     await sequelize.sync({ alter: useAlter });
     await initializeDefaultSettings();
+    await initializeDefaultSuperAdmin();
     await initializeDefaultUser();
     console.log('Seed finished.');
     await sequelize.close();

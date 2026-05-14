@@ -7,6 +7,8 @@ const Inventory = require('./Inventory');
 const Sale = require('./Sale');
 const SaleItem = require('./SaleItem');
 const Setting = require('./Setting');
+const PasswordResetToken = require('./PasswordResetToken');
+const PasswordResetOtp = require('./PasswordResetOtp');
 const Supplier = require('./Supplier');
 const Batch = require('./Batch');
 const GRN = require('./GRN');
@@ -30,6 +32,14 @@ const defineAssociations = () => {
 
   User.hasMany(DummyTransaction, { foreignKey: 'userId', as: 'dummyTransactions' });
   DummyTransaction.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
+  // Password reset tokens
+  User.hasMany(PasswordResetToken, { foreignKey: 'userId', as: 'passwordResetTokens' });
+  PasswordResetToken.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
+  // Password reset OTPs
+  User.hasMany(PasswordResetOtp, { foreignKey: 'userId', as: 'passwordResetOtps' });
+  PasswordResetOtp.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
   // Unit relationships
   Unit.hasMany(UnitConversion, { foreignKey: 'fromUnitId', as: 'conversionsFrom' });
@@ -192,6 +202,8 @@ module.exports = {
   Sale,
   SaleItem,
   Setting,
+  PasswordResetToken,
+  PasswordResetOtp,
   Supplier,
   Batch,
   GRN,

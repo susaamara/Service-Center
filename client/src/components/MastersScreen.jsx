@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useSettings } from '../context/SettingsContext';
 import CustomerManagement from './CustomerManagement';
 import VehicleTypeManagement from './VehicleTypeManagement';
 import CategoryManagement from './CategoryManagement';
@@ -13,6 +14,7 @@ const MASTERS_TAB_IDS = ['customers', 'vehicleTypes', 'category', 'paymentMethod
 export default function MastersScreen() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { settings } = useSettings();
   const tabFromUrl = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(() =>
     tabFromUrl && MASTERS_TAB_IDS.includes(tabFromUrl) ? tabFromUrl : 'customers'
@@ -29,12 +31,12 @@ export default function MastersScreen() {
 
   const tabs = useMemo(() => ([
     { id: 'customers', label: t('navigation.customers') || 'Customers' },
-    { id: 'vehicleTypes', label: t('settings.vehicleTypes') || 'Vehicle Types' },
+    { id: 'vehicleTypes', label: (typeof (settings?.uiLabels?.vehicleTypesTitle) === 'string' && settings.uiLabels.vehicleTypesTitle.trim()) ? settings.uiLabels.vehicleTypesTitle : (t('settings.vehicleTypes') || 'Vehicle Types') },
     { id: 'category', label: t('categories.title') || 'Category' },
     { id: 'paymentMethods', label: t('sales.paymentMethod') || 'Payment Method' },
     { id: 'salesTypes', label: t('masters.salesType') || 'Sales type' },
     { id: 'units', label: t('products.unit') || 'Unit' },
-  ]), [t]);
+  ]), [t, settings?.uiLabels?.vehicleTypesTitle]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 64px)', backgroundColor: 'var(--bg-main)', overflow: 'hidden' }}>

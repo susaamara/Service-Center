@@ -3,9 +3,9 @@
 	<name>POS-Server</name>
 	<description>softimage pos server- Backend server (port 5050)</description>
 	<executable>C:\Program Files\nodejs\node.exe</executable>
-	<argument>E:\POS new\node_modules\node-windows\lib\wrapper.js</argument>
+	<argument>E:\secenter\node_modules\node-windows\lib\wrapper.js</argument>
 	<argument>--file</argument>
-	<argument>E:\POS new\server.js</argument>
+	<argument>E:\secenter\server.js</argument>
 	<argument>--scriptoptions=</argument>
 	<argument>--log</argument>
 	<argument>POS-Server wrapper</argument>
@@ -26,5 +26,5 @@
 		<user>LocalSystem</user>
 		<password></password>
 	</serviceaccount>
-	<workingdirectory>E:\POS new</workingdirectory>
+	<workingdirectory>E:\secenter</workingdirectory>
 </service>

@@ -26,6 +26,16 @@ const Receipt = ({ saleData, businessInfo, currency = 'USD', settings = {}, show
   const receiptFont = thermal ? '12px' : '14px';
   const compactPad = thermal ? '1.5mm' : '18mm';
   const compactLineHeight = thermal ? '1.25' : '1.45';
+  const addressPos = (settings.receiptStoreAddressPosition || 'bottom').toString().toLowerCase() === 'top' ? 'top' : 'bottom';
+  const hasStoreInfo = !!(businessInfo.name || businessInfo.address || businessInfo.phone || businessInfo.email);
+  const storeInfoBlock = hasStoreInfo ? (
+    <div style={{ marginBottom: thermal ? '8px' : '12px', fontSize: thermal ? '10px' : '11px', color: '#111', textAlign: 'center' }}>
+      {businessInfo.name && <div style={{ fontWeight: '800', textTransform: 'uppercase' }}>{businessInfo.name}</div>}
+      {businessInfo.address && <div style={{ marginTop: 2, whiteSpace: 'pre-wrap' }}>{businessInfo.address}</div>}
+      {businessInfo.phone && <div style={{ marginTop: 2 }}>Tel: {businessInfo.phone}</div>}
+      {businessInfo.email && <div style={{ marginTop: 2 }}>{businessInfo.email}</div>}
+    </div>
+  ) : null;
   return (
     <div className="receipt-container" style={{
       fontFamily: "'Inter', 'Segoe UI', Roboto, sans-serif",
@@ -59,7 +69,8 @@ const Receipt = ({ saleData, businessInfo, currency = 'USD', settings = {}, show
           </div>
         )}
 
-        {/* Header: logo only (company details moved to footer) */}
+        {/* Store info at TOP (optional) */}
+        {addressPos === 'top' && storeInfoBlock}
 
         <div style={{ borderTop: thermal ? '1px dashed #000' : '2px solid #333', margin: thermal ? '6px 0' : '14px 0' }}></div>
 
@@ -195,15 +206,7 @@ const Receipt = ({ saleData, businessInfo, currency = 'USD', settings = {}, show
 
         {/* Footer */}
         <div style={{ textAlign: 'center', marginTop: doc ? '24px' : '20px' }}>
-          {/* Company details BEFORE thank you line */}
-          {(businessInfo.name || businessInfo.address || businessInfo.phone || businessInfo.email) && (
-            <div style={{ marginBottom: thermal ? '8px' : '12px', fontSize: thermal ? '10px' : '11px', color: '#111' }}>
-              {businessInfo.name && <div style={{ fontWeight: '800', textTransform: 'uppercase' }}>{businessInfo.name}</div>}
-              {businessInfo.address && <div style={{ marginTop: 2, whiteSpace: 'pre-wrap' }}>{businessInfo.address}</div>}
-              {businessInfo.phone && <div style={{ marginTop: 2 }}>Tel: {businessInfo.phone}</div>}
-              {businessInfo.email && <div style={{ marginTop: 2 }}>{businessInfo.email}</div>}
-            </div>
-          )}
+          {addressPos === 'bottom' && storeInfoBlock}
 
           <div style={{ fontSize: thermal ? '13px' : '14px', fontWeight: 'bold', marginBottom: '4px' }}>{t('receipt.thankYou')}</div>
           <div style={{ fontSize: thermal ? '11px' : '12px' }}>{t('receipt.keepReceipt')}</div>

@@ -105,7 +105,11 @@ const Sidebar = ({ storeName, navItems, currentUser, onLogout }) => {
               const pathAndSearch = `${location.pathname}${location.search || ''}`;
               const isChildActive = item.children.some((c) => {
                 if (c.path.includes('?')) return pathAndSearch === c.path || pathAndSearch.startsWith(c.path + '&');
-                return location.pathname === c.path || location.pathname.startsWith(c.path + '/');
+                // If current URL has query params, don't mark the plain path child as active.
+                // Example: /masters?tab=units should not highlight child "/masters".
+                const exact = location.pathname === c.path;
+                const nested = location.pathname.startsWith(c.path + '/');
+                return (exact && !location.search) || nested;
               });
               return (
                 <div key={item.path} className="sidebar-item-with-children">
@@ -150,7 +154,11 @@ const Sidebar = ({ storeName, navItems, currentUser, onLogout }) => {
                         const pathAndSearch = `${location.pathname}${location.search || ''}`;
                         const childActive = child.path.includes('?')
                           ? pathAndSearch === child.path || pathAndSearch.startsWith(child.path + '&')
-                          : (location.pathname === child.path || location.pathname.startsWith(child.path + '/'));
+                          : (() => {
+                              const exact = location.pathname === child.path;
+                              const nested = location.pathname.startsWith(child.path + '/');
+                              return (exact && !location.search) || nested;
+                            })();
                         return (
                           <Link
                             key={child.path}

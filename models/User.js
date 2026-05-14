@@ -33,7 +33,7 @@ const User = sequelize.define('User', {
     allowNull: true
   },
   role: {
-    type: DataTypes.ENUM('cashier', 'manager', 'admin'),
+    type: DataTypes.ENUM('cashier', 'manager', 'admin', 'superadmin'),
     defaultValue: 'cashier',
     allowNull: false
   },

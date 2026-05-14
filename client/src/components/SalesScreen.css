@@ -91,6 +91,20 @@
   min-height: 0;
 }
 
+/* Highlight ONLY the scan input field (not the whole form) */
+.sales-scan-input {
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--border-light)) !important;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--primary-subtle) 55%, transparent) 0%, transparent 70%),
+    var(--bg-card) !important;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.10);
+}
+
+.sales-scan-input:focus {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 4px var(--primary-subtle), 0 14px 30px rgba(0, 0, 0, 0.14) !important;
+}
+
 /* Screen B: layout (no min-height so flex can shrink; scroll shows all) */
 .sales-scan-manual-area--screen-b {
   flex: 1;
@@ -217,10 +231,15 @@
 
 .sales-manual-area.sales-manual-area--screen-b .sales-manual-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2.2fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 2.2fr);
   gap: 6px 12px;
   align-items: start;
   min-width: 0;
+}
+
+/* Screen B: when Unit (UOM) is hidden, expand remaining fields */
+.sales-manual-area.sales-manual-area--screen-b.sales-manual-area--no-unit .sales-manual-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2.2fr);
 }
 
 .sales-manual-area.sales-manual-area--screen-b .sales-manual-row__hint-spacer {
@@ -345,9 +364,9 @@
 }
 
 .sales-manual-area--screen-b .sales-manual-field--discount-input {
-  flex: 2 1 10rem;
-  min-width: 8.5rem;
-  width: auto;
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
   height: 100% !important;
   min-height: 0 !important;
   margin: 0;
@@ -373,7 +392,10 @@
   align-items: center;
   justify-content: center;
   min-height: 100%;
-  min-width: 2rem;
+  min-width: 2.5rem;
+  line-height: 1;
+  white-space: nowrap;
+  font-weight: 800;
 }
 
 /* Center Panel - Current Transaction; cart is paged, no scrollbar */

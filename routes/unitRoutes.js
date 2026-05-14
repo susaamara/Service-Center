@@ -36,6 +36,72 @@ router.get('/conversions', async (req, res) => {
 });
 
 /**
+ * POST /api/units/conversions - Create conversion
+ * Body: { fromUnitId, toUnitId, conversionFactor }
+ */
+router.post('/conversions', async (req, res) => {
+  try {
+    const fromUnitId = parseInt(req.body?.fromUnitId, 10);
+    const toUnitId = parseInt(req.body?.toUnitId, 10);
+    const conversionFactor = Number(req.body?.conversionFactor);
+
+    if (!fromUnitId || !toUnitId || fromUnitId <= 0 || toUnitId <= 0) {
+      return res.status(400).json({ success: false, message: 'fromUnitId and toUnitId are required' });
+    }
+    if (fromUnitId === toUnitId) {
+      return res.status(400).json({ success: false, message: 'fromUnitId and toUnitId must be different' });
+    }
+    if (!Number.isFinite(conversionFactor) || conversionFactor <= 0) {
+      return res.status(400).json({ success: false, message: 'conversionFactor must be > 0' });
+    }
+
+    const [fromUnit, toUnit] = await Promise.all([
+      Unit.findByPk(fromUnitId),
+      Unit.findByPk(toUnitId)
+    ]);
+    if (!fromUnit || !toUnit) {
+      return res.status(404).json({ success: false, message: 'Unit not found' });
+    }
+
+    const existing = await UnitConversion.findOne({ where: { fromUnitId, toUnitId } });
+    if (existing) {
+      return res.status(409).json({ success: false, message: 'Conversion already exists for this pair' });
+    }
+
+    const row = await UnitConversion.create({
+      fromUnitId,
+      toUnitId,
+      conversionFactor: conversionFactor
+    });
+    return res.json({ success: true, data: row });
+  } catch (err) {
+    console.error('Conversion create error:', err);
+    const msg =
+      (typeof err?.message === 'string' && err.message.includes('unit_conversions_from_unit_id_to_unit_id'))
+        ? 'Conversion already exists for this pair'
+        : err.message;
+    res.status(500).json({ success: false, message: msg });
+  }
+});
+
+/**
+ * DELETE /api/units/conversions/:id - Delete conversion
+ */
+router.delete('/conversions/:id', async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (!id) return res.status(400).json({ success: false, message: 'Invalid id' });
+    const row = await UnitConversion.findByPk(id);
+    if (!row) return res.status(404).json({ success: false, message: 'Conversion not found' });
+    await row.destroy();
+    return res.json({ success: true });
+  } catch (err) {
+    console.error('Conversion delete error:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+/**
  * POST /api/units/convert - Convert quantity between units
  * Body: { quantity, fromUnitId, toUnitId }
  */

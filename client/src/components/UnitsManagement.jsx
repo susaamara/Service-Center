@@ -7,6 +7,9 @@ const UnitsManagement = () => {
   const { t } = useTranslation();
   const [units, setUnits] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [conversions, setConversions] = useState([]);
+  const [convLoading, setConvLoading] = useState(false);
+  const [convForm, setConvForm] = useState({ fromUnitId: '', toUnitId: '', conversionFactor: '' });
   const [showModal, setShowModal] = useState(false);
   const [editingUnit, setEditingUnit] = useState(null);
   const [formData, setFormData] = useState({ unitName: '', shortName: '' });
@@ -15,6 +18,18 @@ const UnitsManagement = () => {
   useEffect(() => {
     loadUnits();
   }, []);
+
+  const loadConversions = async () => {
+    try {
+      setConvLoading(true);
+      const result = await get('/units/conversions');
+      if (result.success && Array.isArray(result.data)) setConversions(result.data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setConvLoading(false);
+    }
+  };
 
   const loadUnits = async () => {
     try {
@@ -27,6 +42,10 @@ const UnitsManagement = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (units.length) loadConversions();
+  }, [units.length]);
 
   const selectedUnit = selectedIndex >= 0 && selectedIndex < units.length ? units[selectedIndex] : null;
 
@@ -69,6 +88,43 @@ const UnitsManagement = () => {
         loadUnits();
         setSelectedIndex(-1);
       } else alert(result.message || 'Failed');
+    } catch (err) {
+      alert(err.message || 'Error');
+    }
+  };
+
+  const handleAddConversion = async (e) => {
+    if (e) e.preventDefault();
+    const fromUnitId = convForm.fromUnitId;
+    const toUnitId = convForm.toUnitId;
+    const conversionFactor = convForm.conversionFactor;
+    if (!fromUnitId || !toUnitId || !conversionFactor) {
+      alert(t('messages.requiredField') || 'Required');
+      return;
+    }
+    try {
+      const res = await post('/units/conversions', {
+        fromUnitId: Number(fromUnitId),
+        toUnitId: Number(toUnitId),
+        conversionFactor: Number(conversionFactor)
+      });
+      if (!res.success) {
+        alert(res.message || 'Failed');
+        return;
+      }
+      setConvForm({ fromUnitId: '', toUnitId: '', conversionFactor: '' });
+      loadConversions();
+    } catch (err) {
+      alert(err.message || 'Error');
+    }
+  };
+
+  const handleDeleteConversion = async (id) => {
+    if (!window.confirm(t('messages.confirmDelete') || 'Delete?')) return;
+    try {
+      const res = await del('/units/conversions/' + id);
+      if (res.success) loadConversions();
+      else alert(res.message || 'Failed');
     } catch (err) {
       alert(err.message || 'Error');
     }
@@ -163,6 +219,82 @@ const UnitsManagement = () => {
           </tbody>
         </table>
       )}
+
+      <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border-light)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <h3 style={{ margin: 0 }}>{t('products.unitConversions') || 'Unit Conversions'}</h3>
+          <button type="button" className="btn btn-outline-primary" onClick={loadConversions} disabled={convLoading}>
+            {convLoading ? (t('common.loading') || 'Loading...') : (t('common.refresh') || 'Refresh')}
+          </button>
+        </div>
+
+        <form onSubmit={handleAddConversion} style={{ marginTop: 12, display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: 10, alignItems: 'end', maxWidth: 820 }}>
+          <div>
+            <label style={{ display: 'block', marginBottom: 4, fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>From</label>
+            <select className="modern-input" value={convForm.fromUnitId} onChange={(e) => setConvForm(p => ({ ...p, fromUnitId: e.target.value }))}>
+              <option value="">{t('common.select') || '—'}</option>
+              {units.map(u => (<option key={u.id} value={String(u.id)}>{u.shortName} ({u.unitName})</option>))}
+            </select>
+          </div>
+          <div>
+            <label style={{ display: 'block', marginBottom: 4, fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>To</label>
+            <select className="modern-input" value={convForm.toUnitId} onChange={(e) => setConvForm(p => ({ ...p, toUnitId: e.target.value }))}>
+              <option value="">{t('common.select') || '—'}</option>
+              {units.map(u => (<option key={u.id} value={String(u.id)}>{u.shortName} ({u.unitName})</option>))}
+            </select>
+          </div>
+          <div>
+            <label style={{ display: 'block', marginBottom: 4, fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>Factor</label>
+            <input className="modern-input" value={convForm.conversionFactor} onChange={(e) => setConvForm(p => ({ ...p, conversionFactor: e.target.value }))} placeholder="1000 or 0.001" />
+            <div style={{ marginTop: 4, fontSize: 11, color: 'var(--text-muted)' }}>
+              Example: 1 kg → 1000 g (factor = 1000)
+            </div>
+          </div>
+          <button type="submit" className="btn btn-primary" style={{ padding: '10px 14px' }}>
+            + {t('common.add') || 'Add'}
+          </button>
+        </form>
+
+        <div style={{ marginTop: 14 }}>
+          {convLoading ? (
+            <div style={{ color: 'var(--text-muted)' }}>{t('common.loading') || 'Loading...'}</div>
+          ) : (
+            <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse', marginTop: 8 }}>
+              <thead>
+                <tr style={{ borderBottom: '2px solid var(--border-light)' }}>
+                  <th style={{ padding: 10, textAlign: 'left' }}>From</th>
+                  <th style={{ padding: 10, textAlign: 'left' }}>To</th>
+                  <th style={{ padding: 10, textAlign: 'right' }}>Factor</th>
+                  <th style={{ padding: 10, textAlign: 'center' }}>{t('common.actions')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {conversions.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} style={{ padding: 12, color: 'var(--text-muted)' }}>
+                      {t('messages.noData') || 'No conversions yet.'}
+                    </td>
+                  </tr>
+                ) : conversions.map((c) => {
+                  const from = units.find(u => u.id === c.fromUnitId);
+                  const to = units.find(u => u.id === c.toUnitId);
+                  return (
+                    <tr key={c.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
+                      <td style={{ padding: 10 }}>{from ? `${from.shortName} (${from.unitName})` : c.fromUnitId}</td>
+                      <td style={{ padding: 10 }}>{to ? `${to.shortName} (${to.unitName})` : c.toUnitId}</td>
+                      <td style={{ padding: 10, textAlign: 'right' }}>{Number(c.conversionFactor)}</td>
+                      <td style={{ padding: 10, textAlign: 'center' }}>
+                        <button className="btn btn-sm btn-outline-danger" onClick={() => handleDeleteConversion(c.id)}>{t('common.delete') || 'Delete'}</button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+
       {showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
           <div className="modal-container" onClick={(e) => e.stopPropagation()} style={{ background: 'var(--bg-card)', color: 'var(--text-main)', padding: 24, borderRadius: 12, maxWidth: 400, border: '1px solid var(--border-light)' }}>

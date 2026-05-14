@@ -1,5 +1,7 @@
 const path = require('path');
 const fs = require('fs');
+const { spawn } = require('child_process');
+const AWS = require('aws-sdk');
 const { sequelize } = require('../config/database');
 const { QueryTypes } = require('sequelize');
 
@@ -92,6 +94,156 @@ async function createBackup(localPath, storeName = null) {
     console.error('Backup: create failed:', err);
     return { success: false, error: err.message };
   }
+}
+
+/**
+ * Create a PostgreSQL SQL backup using pg_dump (separate from JSON export).
+ * Produces a plain SQL file (*.sql).
+ *
+ * Requires pg_dump to be available in PATH (usually installed with PostgreSQL).
+ */
+async function createDbDump(localPath, storeName = null) {
+  const dir = ensureBackupDir(localPath);
+  if (!dir) {
+    return { success: false, error: 'Invalid or unwritable backup path' };
+  }
+
+  const dumpDir = path.join(dir, 'db-dumps');
+  try {
+    fs.mkdirSync(dumpDir, { recursive: true });
+  } catch (err) {
+    return { success: false, error: `Could not create dump directory: ${err.message}` };
+  }
+
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const sanitized = sanitizeStoreNameForFilename(storeName);
+  const fileName = sanitized
+    ? `${sanitized}-db-backup-${timestamp}.sql`
+    : `db-backup-${timestamp}.sql`;
+  const filePath = path.join(dumpDir, fileName);
+
+  const host = String(process.env.DB_HOST || 'localhost');
+  const port = String(process.env.DB_PORT || '5432');
+  const dbName = String(process.env.DB_NAME || 'newpos');
+  const user = String(process.env.DB_USERNAME || 'postgres');
+  const password = String(process.env.DB_PASSWORD || '');
+
+  return await new Promise((resolve) => {
+    const args = [
+      '-h', host,
+      '-p', port,
+      '-U', user,
+      '-F', 'p', // plain SQL
+      '--no-owner',
+      '--no-privileges',
+      '-f', filePath,
+      dbName,
+    ];
+
+    const child = spawn('pg_dump', args, {
+      env: { ...process.env, ...(password ? { PGPASSWORD: password } : {}) },
+      windowsHide: true,
+    });
+
+    let stderr = '';
+    child.stderr.on('data', (d) => { stderr += d.toString(); });
+    child.on('error', (err) => {
+      resolve({
+        success: false,
+        error: `Failed to run pg_dump. Ensure PostgreSQL tools are installed and pg_dump is in PATH. ${err.message}`,
+      });
+    });
+    child.on('close', (code) => {
+      if (code !== 0) {
+        resolve({
+          success: false,
+          error: `pg_dump failed (exit ${code}). ${stderr || ''}`.trim(),
+        });
+        return;
+      }
+      try {
+        const stat = fs.statSync(filePath);
+        resolve({ success: true, filePath, fileName, size: stat.size });
+      } catch (e) {
+        resolve({ success: true, filePath, fileName, size: null });
+      }
+    });
+  });
+}
+
+/**
+ * Create a PostgreSQL custom-format dump using pg_dump (produces *.dump).
+ *
+ * This is the recommended format for pgAdmin restore (uses pg_restore).
+ * Requires pg_dump to be available in PATH.
+ */
+async function createDbCustomDump(localPath, storeName = null) {
+  const dir = ensureBackupDir(localPath);
+  if (!dir) {
+    return { success: false, error: 'Invalid or unwritable backup path' };
+  }
+
+  const dumpDir = path.join(dir, 'db-dumps');
+  try {
+    fs.mkdirSync(dumpDir, { recursive: true });
+  } catch (err) {
+    return { success: false, error: `Could not create dump directory: ${err.message}` };
+  }
+
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const sanitized = sanitizeStoreNameForFilename(storeName);
+  const fileName = sanitized
+    ? `${sanitized}-db-backup-${timestamp}.dump`
+    : `db-backup-${timestamp}.dump`;
+  const filePath = path.join(dumpDir, fileName);
+
+  const host = String(process.env.DB_HOST || 'localhost');
+  const port = String(process.env.DB_PORT || '5432');
+  const dbName = String(process.env.DB_NAME || 'newpos');
+  const user = String(process.env.DB_USERNAME || 'postgres');
+  const password = String(process.env.DB_PASSWORD || '');
+
+  return await new Promise((resolve) => {
+    const args = [
+      '-h', host,
+      '-p', port,
+      '-U', user,
+      '-F', 'c', // custom format (.dump)
+      '--no-owner',
+      '--no-privileges',
+      '-f', filePath,
+      dbName,
+    ];
+
+    const child = spawn('pg_dump', args, {
+      env: { ...process.env, ...(password ? { PGPASSWORD: password } : {}) },
+      windowsHide: true,
+    });
+
+    let stderr = '';
+    child.stderr.on('data', (d) => { stderr += d.toString(); });
+    child.on('error', (err) => {
+      resolve({
+        success: false,
+        error: `Failed to run pg_dump. Ensure PostgreSQL tools are installed and pg_dump is in PATH. ${err.message}`,
+      });
+    });
+    child.on('close', (code) => {
+      if (code !== 0) {
+        resolve({
+          success: false,
+          error: `pg_dump failed (exit ${code}). ${stderr || ''}`.trim(),
+        });
+        return;
+      }
+      try {
+        const stat = fs.statSync(filePath);
+        resolve({ success: true, filePath, fileName, size: stat.size });
+      } catch (e) {
+        resolve({ success: true, filePath, fileName, size: null });
+      }
+    });
+  });
 }
 
 /**
@@ -218,6 +370,49 @@ async function uploadToGoogleDrive(filePath, folderId, options = {}) {
 }
 
 /**
+ * Upload a file to Cloudflare R2 (S3-compatible).
+ * Returns { success, key?, error? }.
+ */
+async function uploadToR2(filePath, options = {}) {
+  const accountId = String(options.accountId ?? '').trim();
+  const accessKeyId = String(options.accessKeyId ?? '').trim();
+  const secretAccessKey = String(options.secretAccessKey ?? '').trim();
+  const bucket = String(options.bucket ?? '').trim();
+  const prefix = String(options.prefix ?? 'pos-backups').trim().replace(/^\/+|\/+$/g, '');
+
+  if (!accountId || !accessKeyId || !secretAccessKey || !bucket) {
+    return { success: false, error: 'R2 is not configured. Enter Account ID, Access Key ID, Secret, and Bucket.' };
+  }
+
+  const endpoint = `https://${accountId}.r2.cloudflarestorage.com`;
+  const key = `${prefix}/${path.basename(filePath)}`;
+
+  try {
+    const s3 = new AWS.S3({
+      endpoint,
+      region: 'auto',
+      credentials: { accessKeyId, secretAccessKey },
+      signatureVersion: 'v4',
+      s3ForcePathStyle: true,
+    });
+
+    const body = fs.readFileSync(filePath);
+    await s3.upload({
+      Bucket: bucket,
+      Key: key,
+      Body: body,
+      ContentType: 'application/octet-stream',
+    }).promise();
+
+    return { success: true, key };
+  } catch (err) {
+    const msg = err?.message || String(err);
+    console.error('Backup: R2 upload error:', msg);
+    return { success: false, error: msg };
+  }
+}
+
+/**
  * Local calendar date (YYYY-MM-DD) when we last completed a scheduled backup successfully.
  * Previous bug: storing only "HH:MM" in lastScheduledRunKey made every future day at that time
  * look like "already ran" (same key), so automatic backup never ran again after the first day.
@@ -264,6 +459,22 @@ async function runScheduledBackupIfDue() {
     const retentionDays = Math.max(1, parseInt(settings.backupRetentionDays, 10) || 7);
     cleanupOldBackups(settings.backupLocalPath, retentionDays);
 
+    // Optional: DB .sql backup at the same scheduled time
+    const dbSqlEnabled = settings.backupDbSqlEnabled === true || settings.backupDbSqlEnabled === 'true';
+    if (dbSqlEnabled) {
+      const dbRes = await createDbDump(settings.backupLocalPath, storeName);
+      if (!dbRes.success) console.error('Scheduled DB SQL backup failed:', dbRes.error);
+      else console.log('Scheduled DB SQL backup completed:', dbRes.fileName);
+    }
+
+    // Optional: DB .dump backup (custom format) at the same scheduled time
+    const dbDumpEnabled = settings.backupDbDumpEnabled === true || settings.backupDbDumpEnabled === 'true';
+    if (dbDumpEnabled) {
+      const dbRes = await createDbCustomDump(settings.backupLocalPath, storeName);
+      if (!dbRes.success) console.error('Scheduled DB DUMP backup failed:', dbRes.error);
+      else console.log('Scheduled DB DUMP backup completed:', dbRes.fileName);
+    }
+
     if (settings.backupToGoogleDrive && result.filePath) {
       const folderId = (settings.backupGoogleDriveFolderId || process.env.GOOGLE_DRIVE_FOLDER_ID || '').trim();
       const driveOptions = {
@@ -274,6 +485,21 @@ async function runScheduledBackupIfDue() {
       const dr = await uploadToGoogleDrive(result.filePath, folderId || undefined, driveOptions);
       if (!dr.success) console.error('Scheduled backup Google Drive upload failed:', dr.error);
     }
+
+    // Optional: upload JSON backup to Cloudflare R2
+    const r2Enabled = settings.backupToR2 === true || settings.backupToR2 === 'true';
+    if (r2Enabled && result.filePath) {
+      const r2Res = await uploadToR2(result.filePath, {
+        accountId: settings.backupR2AccountId,
+        accessKeyId: settings.backupR2AccessKeyId,
+        secretAccessKey: settings.backupR2SecretAccessKey,
+        bucket: settings.backupR2Bucket,
+        prefix: settings.backupR2Prefix || 'pos-backups',
+      });
+      if (!r2Res.success) console.error('Scheduled backup R2 upload failed:', r2Res.error);
+      else console.log('Scheduled backup uploaded to R2:', r2Res.key);
+    }
+
     console.log('Scheduled backup completed:', result.fileName);
   } catch (err) {
     console.error('Scheduled backup error:', err.message);
@@ -372,9 +598,12 @@ async function restoreFromBackup(backupData) {
 
 module.exports = {
   createBackup,
+  createDbDump,
+  createDbCustomDump,
   cleanupOldBackups,
   listBackups,
   uploadToGoogleDrive,
+  uploadToR2,
   runScheduledBackupIfDue,
   ensureBackupDir,
   restoreFromBackup

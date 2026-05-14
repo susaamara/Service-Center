@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ProductManagement from './ProductManagement';
 import CategoryManagement from './CategoryManagement';
@@ -7,6 +7,8 @@ import PaymentMethodManagement from './PaymentMethodManagement';
 import DummyProductsScreen from './DummyProductsScreen';
 import BulkAddProductsScreen from './BulkAddProductsScreen';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../context/AuthContext';
+import { useSettings } from '../context/SettingsContext';
 
 const TABS = [
   { id: 'products', labelKey: 'products.tabProducts', icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4' },
@@ -17,20 +19,41 @@ const TABS = [
   { id: 'paymentMethods', labelKey: 'sales.paymentMethod', icon: 'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z' }
 ];
 
-const VALID_TABS = ['products', 'dummyProducts', 'bulkAdd', 'category', 'units', 'paymentMethods'];
-
 const ProductCategoryScreen = () => {
     const { t } = useTranslation();
+    const { isSuperAdmin, canAccessDummyProducts, canAccessBulkAddProducts } = useAuth();
+    const { settings } = useSettings();
     const [searchParams, setSearchParams] = useSearchParams();
     const tabFromUrl = searchParams.get('tab');
-    const initialTab = tabFromUrl && VALID_TABS.includes(tabFromUrl) ? tabFromUrl : 'products';
+
+    const enabledClientModules = useMemo(
+        () => (Array.isArray(settings?.enabledClientModules) ? settings.enabledClientModules : []),
+        [settings?.enabledClientModules]
+    );
+    const productProEnabled = enabledClientModules.includes('productPro');
+
+    const visibleTabs = useMemo(() => {
+        const pro = [];
+        if (productProEnabled && (canAccessDummyProducts || isSuperAdmin)) pro.push('dummyProducts');
+        if (productProEnabled && (canAccessBulkAddProducts || isSuperAdmin)) pro.push('bulkAdd');
+        const ordered = ['products', ...pro, 'category', 'units', 'paymentMethods'];
+        return TABS.filter((x) => ordered.includes(x.id)).sort((a, b) => ordered.indexOf(a.id) - ordered.indexOf(b.id));
+    }, [productProEnabled, canAccessDummyProducts, canAccessBulkAddProducts, isSuperAdmin]);
+
+    const validTabIds = useMemo(() => visibleTabs.map((x) => x.id), [visibleTabs]);
+    const initialTab = tabFromUrl && validTabIds.includes(tabFromUrl) ? tabFromUrl : 'products';
     const [activeTab, setActiveTab] = useState(initialTab);
 
     useEffect(() => {
         const tab = searchParams.get('tab');
-        if (tab && VALID_TABS.includes(tab)) setActiveTab(tab);
-        else setActiveTab('products'); // /products with no tab → Products tab
-    }, [searchParams]);
+        if (tab && validTabIds.includes(tab)) {
+            setActiveTab(tab);
+        } else {
+            // Block direct access to disabled Product Pro tabs
+            setActiveTab('products');
+            setSearchParams({}, { replace: true });
+        }
+    }, [searchParams, validTabIds, setSearchParams]);
 
     const setTab = (tabId) => {
         setActiveTab(tabId);
@@ -38,27 +61,35 @@ const ProductCategoryScreen = () => {
     };
 
     useEffect(() => {
+        // Ensure current tab remains valid when Product Pro is toggled
+        if (!validTabIds.includes(activeTab)) {
+            setTab('products');
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [validTabIds.join('|')]);
+
+    useEffect(() => {
         const handleShortcuts = (e) => {
             if (!e.altKey) return;
             const code = e.code;
-            if (code && /^Digit[1-6]$/.test(code)) {
+            if (code && /^Digit[1-9]$/.test(code)) {
                 const idx = parseInt(code.slice(-1), 10) - 1;
-                if (TABS[idx]) {
+                if (visibleTabs[idx]) {
                     e.preventDefault();
-                    setTab(TABS[idx].id);
+                    setTab(visibleTabs[idx].id);
                 }
             }
         };
         window.addEventListener('keydown', handleShortcuts);
         return () => window.removeEventListener('keydown', handleShortcuts);
-    }, []);
+    }, [visibleTabs]);
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 64px)', backgroundColor: 'var(--bg-main)', overflow: 'hidden' }}>
             <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                 <div className="top-tab-bar-wrap">
                     <div className="top-tab-bar">
-                        {TABS.map((tab) => (
+                        {visibleTabs.map((tab) => (
                             <button
                                 key={tab.id}
                                 type="button"

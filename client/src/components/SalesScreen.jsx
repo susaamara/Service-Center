@@ -16,6 +16,7 @@ import PaymentModal from './PaymentModal';
 import { registerPOSShortcuts, getPOSKeyboardHandler, isAnyPOSModalOpen } from '../utils/keyboardHandler';
 import { getPaymentMethods, getDefaultPaymentMethodCode } from '../utils/paymentMethods';
 import { getSalesTypes } from '../utils/salesTypes';
+import UOMDropdown from './common/UOMDropdown';
 import './SalesScreen.css';
 import './ProductSearchModal.css';
 import { useTranslation } from 'react-i18next';
@@ -90,6 +91,7 @@ const SalesScreen = ({ isOpen, onClose }) => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [topSellingProducts, setTopSellingProducts] = useState([]);
   const overallDiscountRef = useRef(null);
+  const salesTypeSelectRef = useRef(null);
   const [discountMode, setDiscountMode] = useState('fixed'); // 'fixed' | 'percentage'
   const [discountInput, setDiscountInput] = useState(0); // UI value reflecting mode
   const [allProducts, setAllProducts] = useState([]);
@@ -114,10 +116,18 @@ const SalesScreen = ({ isOpen, onClose }) => {
   const [showManagerAuthModal, setShowManagerAuthModal] = useState(false);
   const [pendingWarehouseChange, setPendingWarehouseChange] = useState(null);
   const [isWarehouseModalOpen, setIsWarehouseModalOpen] = useState(false);
+  const [units, setUnits] = useState([]);
+  const [unitConversions, setUnitConversions] = useState([]);
 
   const { settings } = useSettings();
   const DEFAULT_WAREHOUSE_ID = settings?.defaultWarehouseId || null;
   const { t } = useTranslation();
+  const uiLabels = settings?.uiLabels && typeof settings.uiLabels === 'object' ? settings.uiLabels : {};
+  const uiVisibility = settings?.uiVisibility && typeof settings.uiVisibility === 'object' ? settings.uiVisibility : {};
+  const showSalesVehicleType = uiVisibility?.sales?.vehicleType !== false;
+  const showSalesVehicleNumber = uiVisibility?.sales?.vehicleNumber !== false;
+  const showSalesCurrentKm = uiVisibility?.sales?.currentKm !== false;
+  const showSalesUnit = uiVisibility?.sales?.unit !== false;
 
   // Customer quick details (top of scan area)
   const [quickCustomerName, setQuickCustomerName] = useState('');
@@ -604,9 +614,13 @@ const SalesScreen = ({ isOpen, onClose }) => {
         }
 
         // Use suggested selling price (batch/GRN) when API returns it, so both product and batch prices work at sales time
+        const baseUnitPrice = product.suggestedSellingPrice ?? product.sellingPrice ?? product.price;
         const productToAdd = {
           ...product,
-          price: product.suggestedSellingPrice ?? product.sellingPrice ?? product.price
+          baseUnitPrice,
+          saleUnitId: product.baseUnitId || null,
+          unit: product.unit || 'pcs',
+          price: baseUnitPrice
         };
         // Allow sale regardless of stock quantity (stock not considered for adding to cart)
         // Add to cart with timestamp (works on both Screen A and Screen B)
@@ -817,8 +831,51 @@ const SalesScreen = ({ isOpen, onClose }) => {
     fetchTopSellingProducts();
   }, []);
 
+  // Load units + conversions once (for Screen B unit pricing)
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        const [uRes, cRes] = await Promise.all([
+          get('/units'),
+          get('/units/conversions')
+        ]);
+        if (!mounted) return;
+        if (uRes?.success && Array.isArray(uRes.data)) setUnits(uRes.data);
+        if (cRes?.success && Array.isArray(cRes.data)) setUnitConversions(cRes.data);
+      } catch (e) {
+        // non-fatal
+      }
+    };
+    load();
+    return () => { mounted = false; };
+  }, []);
+
+  const getUnitIdByShortName = useCallback((shortName) => {
+    if (!shortName) return null;
+    const s = String(shortName).trim().toLowerCase();
+    const u = units.find(x => String(x.shortName).trim().toLowerCase() === s);
+    return u?.id ? Number(u.id) : null;
+  }, [units]);
+
+  const getConversionFactor = useCallback((fromUnitId, toUnitId) => {
+    const from = Number(fromUnitId);
+    const to = Number(toUnitId);
+    if (!from || !to) return null;
+    if (from === to) return 1;
+    const direct = unitConversions.find(c => Number(c.fromUnitId) === from && Number(c.toUnitId) === to);
+    if (direct) return Number(direct.conversionFactor);
+    const reverse = unitConversions.find(c => Number(c.fromUnitId) === to && Number(c.toUnitId) === from);
+    if (reverse) {
+      const f = Number(reverse.conversionFactor);
+      return f ? (1 / f) : null;
+    }
+    return null;
+  }, [unitConversions]);
+
   // Screen B Redesign: Manual Dummy Entry State
   const [dummyQty, setDummyQty] = useState(1);
+  const [dummyUnit, setDummyUnit] = useState('pcs');
   const [dummyPrice, setDummyPrice] = useState('');
   const [dummyDiscount, setDummyDiscount] = useState('');
   const [dummyDiscountMode, setDummyDiscountMode] = useState('fixed'); // 'fixed' | 'percentage'
@@ -859,7 +916,7 @@ const SalesScreen = ({ isOpen, onClose }) => {
     }, 100);
   }, [mode]);
 
-  const handleDummySubmit = (e) => {
+  const handleDummySubmit = async (e) => {
     if (e) e.preventDefault();
 
     const itemName = barcode.trim();
@@ -878,15 +935,75 @@ const SalesScreen = ({ isOpen, onClose }) => {
       return;
     }
 
-    const price = parseFloat(dummyPrice);
-    if (isNaN(price) || price <= 0) {
+    const basePrice = parseFloat(dummyPrice);
+    if (isNaN(basePrice) || basePrice <= 0) {
       setShakeField('price');
       setTimeout(() => setShakeField(null), 400);
       dummyPriceRef.current?.focus();
       return;
     }
 
-    const lineTotal = price * qty;
+    // Price is stored per base unit (kg/l). If selling unit is a sub-unit (g/ml),
+    // auto-convert to get per-sale-unit price.
+    const saleUnitShort = (dummyUnit || 'pcs').toString().trim() || 'pcs';
+
+    // Ensure we have units + conversions before attempting to convert.
+    // Without this, user can submit before the initial load finishes and conversion will be skipped.
+    let unitsLocal = units;
+    let conversionsLocal = unitConversions;
+    if (saleUnitShort.toLowerCase() !== 'pcs' && (unitsLocal.length === 0 || conversionsLocal.length === 0)) {
+      try {
+        const [uRes, cRes] = await Promise.all([
+          get('/units'),
+          get('/units/conversions')
+        ]);
+        if (uRes?.success && Array.isArray(uRes.data)) {
+          unitsLocal = uRes.data;
+          setUnits(uRes.data);
+        }
+        if (cRes?.success && Array.isArray(cRes.data)) {
+          conversionsLocal = cRes.data;
+          setUnitConversions(cRes.data);
+        }
+      } catch (_) {
+        // ignore
+      }
+    }
+
+    const saleUnitId = (() => {
+      const s = saleUnitShort.toLowerCase();
+      const u = unitsLocal.find(x => String(x.shortName).trim().toLowerCase() === s);
+      return u?.id ? Number(u.id) : null;
+    })();
+    let baseUnitId = null;
+    let effectiveUnitPrice = basePrice;
+    if (saleUnitId) {
+      // Convert base-unit price → sale-unit price using whichever direction exists:
+      // - If DB has base→sale (kg→g = 1000): salePrice = basePrice / 1000
+      // - If DB has sale→base (g→kg = 0.001): salePrice = basePrice * 0.001
+      const toSale = conversionsLocal.find(
+        (c) => Number(c.toUnitId) === Number(saleUnitId) && Number(c.conversionFactor) > 1
+      );
+      const toBase = conversionsLocal.find(
+        (c) => Number(c.fromUnitId) === Number(saleUnitId) && Number(c.conversionFactor) > 0 && Number(c.conversionFactor) < 1
+      );
+
+      if (toSale) {
+        baseUnitId = Number(toSale.fromUnitId);
+        const f = Number(toSale.conversionFactor);
+        if (Number.isFinite(f) && f > 0) {
+          effectiveUnitPrice = Number((basePrice / f).toFixed(4));
+        }
+      } else if (toBase) {
+        baseUnitId = Number(toBase.toUnitId);
+        const f = Number(toBase.conversionFactor);
+        if (Number.isFinite(f) && f > 0) {
+          effectiveUnitPrice = Number((basePrice * f).toFixed(4));
+        }
+      }
+    }
+
+    const lineTotal = effectiveUnitPrice * qty;
     let discountAmount = 0;
     const discountVal = parseFloat(dummyDiscount);
     if (!isNaN(discountVal) && discountVal > 0) {
@@ -905,8 +1022,12 @@ const SalesScreen = ({ isOpen, onClose }) => {
       id: tempSku,
       productId: tempSku,
       name: itemName,
-      price: price,
+      price: effectiveUnitPrice,
+      baseUnitPrice: basePrice,
       quantity: qty,
+      unit: saleUnitShort,
+      saleUnitId: saleUnitId || null,
+      baseUnitId: baseUnitId || null,
       discount: dummyDiscountMode === 'percentage' ? discountAmount : Number((parseFloat(dummyDiscount) || 0).toFixed(4)),
       discountType: dummyDiscountMode,
       barcode: itemBarcode,
@@ -917,12 +1038,14 @@ const SalesScreen = ({ isOpen, onClose }) => {
     addProduct(manualItem, qty);
 
     if (settings.autoSaveNonInventory) {
-      saveNonInventoryProductToSystem(itemName, price, itemBarcode);
+      // Save the base price (per base unit) when persisting as product
+      saveNonInventoryProductToSystem(itemName, basePrice, itemBarcode);
     }
 
     setBarcode('');
     setDummyQty(1);
     setDummyPrice('');
+    setDummyUnit('pcs');
     setDummyDiscount('');
     setDummyDescription('');
     setPendingScannedBarcode(null);
@@ -1060,9 +1183,13 @@ const SalesScreen = ({ isOpen, onClose }) => {
       return;
     }
 
+    const baseUnitPrice = product.suggestedSellingPrice ?? product.sellingPrice ?? product.price;
     const productToAdd = {
       ...product,
-      price: product.suggestedSellingPrice ?? product.sellingPrice ?? product.price,
+      baseUnitPrice,
+      saleUnitId: product.baseUnitId || null,
+      unit: product.unit || 'pcs',
+      price: baseUnitPrice,
     };
     addProduct(productToAdd, quantity);
   };
@@ -1074,9 +1201,13 @@ const SalesScreen = ({ isOpen, onClose }) => {
       return;
     }
 
+    const baseUnitPrice = product.suggestedSellingPrice ?? product.sellingPrice ?? product.price;
     const productToAdd = {
       ...product,
-      price: product.suggestedSellingPrice ?? product.sellingPrice ?? product.price,
+      baseUnitPrice,
+      saleUnitId: product.baseUnitId || null,
+      unit: product.unit || 'pcs',
+      price: baseUnitPrice,
     };
     addProduct(productToAdd, quantity);
   };
@@ -1089,9 +1220,13 @@ const SalesScreen = ({ isOpen, onClose }) => {
       return;
     }
 
+    const baseUnitPrice = product.suggestedSellingPrice ?? product.sellingPrice;
     const productToAdd = {
       ...product,
-      price: product.suggestedSellingPrice ?? product.sellingPrice,
+      baseUnitPrice,
+      saleUnitId: product.baseUnitId || null,
+      unit: product.unit || 'pcs',
+      price: baseUnitPrice,
     };
     addProduct(productToAdd, quantity);
     // Move to last page when item is added
@@ -1281,8 +1416,14 @@ const SalesScreen = ({ isOpen, onClose }) => {
   const handleUpdateCartItem = (updatedItem) => {
     const original = selectedRowIndex != null ? cart[selectedRowIndex] : null;
     const linePrice = original?.price;
+    const patch = {
+      ...(updatedItem.unit !== undefined ? { unit: updatedItem.unit } : {}),
+      ...(updatedItem.saleUnitId !== undefined ? { saleUnitId: updatedItem.saleUnitId } : {}),
+      ...(updatedItem.baseUnitId !== undefined ? { baseUnitId: updatedItem.baseUnitId } : {}),
+      ...(updatedItem.baseUnitPrice !== undefined ? { baseUnitPrice: updatedItem.baseUnitPrice } : {}),
+    };
     updateItemQuantity(updatedItem.id, updatedItem.quantity, linePrice);
-    updateItemPrice(updatedItem.id, updatedItem.price, linePrice);
+    updateItemPrice(updatedItem.id, updatedItem.price, linePrice, patch);
     // Use updatedItem.price so we match the line after price was updated (reducer matches by id+price)
     updateItemDiscount(updatedItem.id, updatedItem.discount, updatedItem.price);
     setIsEditRowModalOpen(false);
@@ -1396,8 +1537,14 @@ const SalesScreen = ({ isOpen, onClose }) => {
 
   // Function to add product from scan autocomplete (Screen A or Screen B); uses row's price when expanded (two-price rows)
   const handleAddScanProduct = (product) => {
-    const price = product.price ?? product.suggestedSellingPrice ?? product.sellingPrice ?? product.price;
-    const productToAdd = { ...product, price };
+    const baseUnitPrice = product.price ?? product.suggestedSellingPrice ?? product.sellingPrice ?? product.price;
+    const productToAdd = {
+      ...product,
+      baseUnitPrice,
+      saleUnitId: product.baseUnitId || null,
+      unit: product.unit || 'pcs',
+      price: baseUnitPrice
+    };
     addProduct(productToAdd, 1);
 
     // Clear autocomplete
@@ -1636,6 +1783,11 @@ const SalesScreen = ({ isOpen, onClose }) => {
       focusWarehouse: () => {
         if (isAnyPOSModalOpen() || showManagerAuthModal || warehouses.length === 0) return;
         setIsWarehouseModalOpen(true);
+      },
+      focusSalesType: () => {
+        if (isAnyPOSModalOpen()) return;
+        const el = salesTypeSelectRef.current || document.getElementById('sales-type-select');
+        if (el) el.focus();
       },
       addQuickProduct: () => {
         if (!isAnyPOSModalOpen()) {
@@ -1938,9 +2090,10 @@ const SalesScreen = ({ isOpen, onClose }) => {
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10, alignItems: 'end' }}>
+                {showSalesVehicleType && (
                 <div style={{ flex: '1 1 180px', minWidth: 180 }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6 }}>
-                    {t('sales.vehicleType') || 'Vehicle type'}
+                    {uiLabels.vehicleType || t('sales.vehicleType') || 'Vehicle type'}
                   </div>
                   <select
                     value={quickVehicleTypeId}
@@ -1956,10 +2109,12 @@ const SalesScreen = ({ isOpen, onClose }) => {
                     ))}
                   </select>
                 </div>
+                )}
 
+                {showSalesVehicleNumber && (
                 <div style={{ flex: '2 1 200px', minWidth: 200 }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6 }}>
-                    {t('sales.vehicleNumber') || 'Vehicle number'}
+                    {uiLabels.vehicleNumber || t('sales.vehicleNumber') || 'Vehicle number'}
                   </div>
                   <div style={{ position: 'relative' }}>
                     <input
@@ -2043,10 +2198,12 @@ const SalesScreen = ({ isOpen, onClose }) => {
                     )}
                   </div>
                 </div>
+                )}
 
+                {showSalesCurrentKm && (
                 <div style={{ flex: '1 1 120px', minWidth: 120 }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6 }}>
-                    {t('sales.currentKm') || 'Current KM'}
+                    {uiLabels.currentKm || t('sales.currentKm') || 'Current KM'}
                   </div>
                   <input
                     type="number"
@@ -2058,6 +2215,7 @@ const SalesScreen = ({ isOpen, onClose }) => {
                     style={{ paddingTop: 8, paddingBottom: 8 }}
                   />
                 </div>
+                )}
 
                 <button
                   type="button"
@@ -2105,7 +2263,7 @@ const SalesScreen = ({ isOpen, onClose }) => {
                         }
                       }}
                       placeholder="Scan or type product"
-                      className={`sales-barcode-scan-field ${shakeField === 'name' ? 'shake-animation' : ''}`}
+                      className={`sales-barcode-scan-field sales-scan-input ${shakeField === 'name' ? 'shake-animation' : ''}`}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
                           e.preventDefault();
@@ -2187,12 +2345,15 @@ const SalesScreen = ({ isOpen, onClose }) => {
                   )}
                   <form
                     onSubmit={handleDummySubmit}
-                    className="sales-manual-area sales-manual-area--screen-b"
+                    className={`sales-manual-area sales-manual-area--screen-b ${showSalesUnit ? '' : 'sales-manual-area--no-unit'}`}
                     style={{ flexShrink: 0, minWidth: 0 }}
                   >
                     {/* Three explicit rows: same 3-col grid each row — avoids misaligned auto-placement */}
                     <div className="sales-manual-row sales-manual-row--labels">
                       <label className="sales-manual-label" htmlFor="screen-b-qty">{t('sales.quantity') || 'Qty'}</label>
+                      {showSalesUnit && (
+                        <label className="sales-manual-label" htmlFor="screen-b-uom">{t('products.unit') || t('sales.unit') || 'Unit'}</label>
+                      )}
                       <label className="sales-manual-label" htmlFor="screen-b-price">{t('sales.price') || 'Price'}</label>
                       <label className="sales-manual-label" htmlFor="screen-b-discount">
                         {t('sales.discount') || 'Discount'}
@@ -2208,6 +2369,15 @@ const SalesScreen = ({ isOpen, onClose }) => {
                         onChange={(e) => setDummyQty(e.target.value)}
                         className={`sales-manual-field ${shakeField === 'qty' ? 'shake-animation' : ''}`}
                       />
+                      {showSalesUnit && (
+                        <UOMDropdown
+                          id="screen-b-uom"
+                          name="screenBUom"
+                          value={dummyUnit}
+                          onChange={(shortName) => setDummyUnit(shortName || 'pcs')}
+                          className="sales-manual-field"
+                        />
+                      )}
                       <input
                         id="screen-b-price"
                         ref={dummyPriceRef}
@@ -2281,6 +2451,7 @@ const SalesScreen = ({ isOpen, onClose }) => {
                     </div>
                     <div className="sales-manual-row sales-manual-row--hints">
                       <span className="sales-manual-row__hint-spacer" aria-hidden="true" />
+                      {showSalesUnit && <span className="sales-manual-row__hint-spacer" aria-hidden="true" />}
                       <span className="sales-manual-row__hint-spacer" aria-hidden="true" />
                       <div className="sales-manual-area__discount-hints" role="note">
                         <kbd className="sales-shortcut-kbd sales-shortcut-kbd--hint">Alt+I</kbd>
@@ -2344,7 +2515,7 @@ const SalesScreen = ({ isOpen, onClose }) => {
                       }
                     }}
                   placeholder={mode === 'DUMMY' ? t('sales.scanDummyPlaceholder') : t('sales.scanPlaceholder')}
-                    className="sales-barcode-scan-field"
+                    className="sales-barcode-scan-field sales-scan-input"
                     autoFocus
                     disabled={isProcessing}
                   />
@@ -2653,6 +2824,9 @@ const SalesScreen = ({ isOpen, onClose }) => {
                       <th style={{ textAlign: 'right' }}>{t('sales.price')}</th>
                       <th style={{ textAlign: 'right' }}>{t('sales.discount')}</th>
                       <th style={{ textAlign: 'center' }}>{t('sales.quantity')}</th>
+                      {showSalesUnit && (
+                        <th style={{ textAlign: 'center' }}>{t('products.unit') || t('sales.unit') || 'Unit'}</th>
+                      )}
                       <th style={{ textAlign: 'center' }}>{t('sales.actions') || 'Actions'}</th>
                     </tr>
                   </thead>
@@ -2747,6 +2921,19 @@ const SalesScreen = ({ isOpen, onClose }) => {
                               {item.quantity}
                             </span>
                           </td>
+                          {showSalesUnit && (
+                            <td style={{ textAlign: 'center' }}>
+                              <span className="sales-text-small" style={{
+                                padding: 'clamp(2px, 0.4vw, 4px) clamp(6px, 1.2vw, 8px)',
+                                backgroundColor: isFocused ? 'var(--bg-card)' : 'var(--secondary)',
+                                borderRadius: 'clamp(4px, 0.8vw, 6px)',
+                                fontWeight: '700',
+                                display: 'inline-block'
+                              }}>
+                                {(item.unit || item.uom || item.unitName || item.baseUnitShortName || '-')}
+                              </span>
+                            </td>
+                          )}
                           <td style={{ textAlign: 'center' }}>
                             {item.isManualEntry && item.barcode && !String(item.barcode).startsWith('DUM-') && (
                               <button
@@ -2918,8 +3105,11 @@ const SalesScreen = ({ isOpen, onClose }) => {
               <div className="summary-row summary-row--payment-method">
                 <span className="sales-text summary-row__label summary-row__label--full">
                   Sales type:
+                  <kbd className="sales-shortcut-kbd" title="Focus Sales type">Alt+Y</kbd>:
                 </span>
                 <select
+                  id="sales-type-select"
+                  ref={salesTypeSelectRef}
                   value={salesType}
                   onChange={(e) => setSalesType(e.target.value)}
                   className="sales-input"

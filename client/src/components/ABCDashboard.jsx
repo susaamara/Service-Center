@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { get } from '../utils/api';
 import GlassCard from './common/GlassCard';
@@ -17,16 +17,55 @@ const ABCDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const data = dashboardData || {};
+  const summary = data.summary || {};
+  const topProducts = data.topProducts || [];
+
+  // Build 7-day chart data: fill missing days with 0 so chart always has 7 points
+  // Must be defined before early returns to keep hook order stable.
+  const weekChartData = useMemo(() => {
+    const weeklySales = Array.isArray(data.weeklySales) ? data.weeklySales : [];
+    const days = [];
+    const raw = weeklySales.map((w) => {
+      const d = w.date instanceof Date ? w.date : (w.date ? new Date(w.date) : null);
+      const valid = d && !isNaN(d.getTime());
+      return { date: valid ? d : null, total: parseFloat(w.total) || 0 };
+    }).filter((w) => w.date);
+    const byDate = {};
+    raw.forEach((w) => {
+      try {
+        const key = w.date.toISOString().slice(0, 10);
+        byDate[key] = (byDate[key] || 0) + w.total;
+      } catch (_) { /* skip bad date */ }
+    });
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      d.setHours(0, 0, 0, 0);
+      const key = d.toISOString().slice(0, 10);
+      const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
+      days.push({ name: dayName, sales: byDate[key] || 0, fullDate: key });
+    }
+    return days;
+  }, [data.weeklySales]);
+
   // Fetch dashboard data
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
-        const response = await get('/dashboard?mode=FULL');
-        if (response.success) {
-          setDashboardData(response.data);
+        // FAST mode loads minimal KPIs quickly, then LIVE fills charts in the background.
+        const fast = await get('/dashboard?mode=FAST');
+        if (fast.success) {
+          setDashboardData(fast.data);
         } else {
           setError('Failed to load dashboard data');
+        }
+
+        // Background hydrate for charts (weekly sales, top products, etc.)
+        const live = await get('/dashboard?mode=LIVE');
+        if (live.success) {
+          setDashboardData((prev) => ({ ...(prev || {}), ...(live.data || {}) }));
         }
       } catch (err) {
         console.error('Error fetching dashboard data:', err);
@@ -105,37 +144,6 @@ const ABCDashboard = () => {
       </div>
     );
   }
-
-  const data = dashboardData || {};
-  const summary = data.summary || {};
-  const topProducts = data.topProducts || [];
-
-  // Build 7-day chart data: fill missing days with 0 so chart always has 7 points
-  const getWeekChartData = () => {
-    const days = [];
-    const raw = (data.weeklySales || []).map(w => {
-      const d = w.date instanceof Date ? w.date : (w.date ? new Date(w.date) : null);
-      const valid = d && !isNaN(d.getTime());
-      return { date: valid ? d : null, total: parseFloat(w.total) || 0 };
-    }).filter(w => w.date);
-    const byDate = {};
-    raw.forEach(w => {
-      try {
-        const key = w.date.toISOString().slice(0, 10);
-        byDate[key] = (byDate[key] || 0) + w.total;
-      } catch (_) { /* skip bad date */ }
-    });
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      d.setHours(0, 0, 0, 0);
-      const key = d.toISOString().slice(0, 10);
-      const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
-      days.push({ name: dayName, sales: byDate[key] || 0, fullDate: key });
-    }
-    return days;
-  };
-  const weekChartData = getWeekChartData();
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 64px)', backgroundColor: 'var(--bg-main)', overflow: 'hidden' }}>

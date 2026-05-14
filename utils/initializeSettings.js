@@ -28,6 +28,38 @@ const defaultSettings = {
   backupGoogleDriveRefreshToken: '',
   backupRetentionDays: 7,
   backupScheduleTime: '02:00',
+  // Optional: create DB SQL backup (.sql) at schedule time
+  backupDbSqlEnabled: false,
+  // Optional: create DB custom-format backup (.dump) at schedule time
+  backupDbDumpEnabled: false,
+  // Cloudflare R2 (S3-compatible) upload
+  backupToR2: false,
+  backupR2AccountId: '',
+  backupR2AccessKeyId: '',
+  backupR2SecretAccessKey: '',
+  backupR2Bucket: '',
+  backupR2Prefix: 'pos-backups',
+  // Frontend module toggles (Super Admin)
+  enabledClientModules: ['sales', 'purchase', 'inventory', 'usersCustomers', 'reportsAnalytics', 'backupSync'],
+  // UI custom labels (Super Admin)
+  uiLabels: {},
+  // UI visibility toggles (Super Admin). true = show, false = hide.
+  uiVisibility: {
+    sales: {
+      vehicleType: true,
+      vehicleNumber: true,
+      currentKm: true,
+    },
+    payment: {
+      nextServiceDate: true,
+      nextServiceKm: true,
+    },
+    masters: {
+      vehicleType: true,
+      defaultServiceKm: true,
+      nextServiceMonths: true,
+    },
+  },
   cloudDbEnabled: false,
   cloudDbHost: '',
   cloudDbPort: 5432,

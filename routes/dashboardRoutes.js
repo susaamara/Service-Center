@@ -11,6 +11,7 @@ router.get('/', auth, async (req, res) => {
     const { mode = 'LIVE' } = req.query;
     const isDummy = mode === 'DUMMY';
     const isFull = mode === 'FULL'; // LIVE + dummy sales combined
+    const isFast = mode === 'FAST'; // minimal KPIs only (fastest)
 
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
@@ -88,6 +89,33 @@ router.get('/', auth, async (req, res) => {
           count: parseInt(ps.count),
           total: parseFloat(ps.total || 0).toFixed(2)
         }))
+      };
+    } else if (isFast) {
+      // FAST mode: minimal KPIs only (avoid heavy joins and group-bys)
+      const settled = await Promise.allSettled([
+        Sale.sum('netAmount', {
+          where: {
+            createdAt: { [Op.gte]: startOfToday },
+            status: 'completed'
+          }
+        }),
+        Product.count(),
+        User.count(),
+        Inventory.count({ where: { quantity: { [Op.lt]: 5 } } }),
+      ]);
+
+      const pick = (idx, fallback) => (settled[idx] && settled[idx].status === 'fulfilled' ? settled[idx].value : fallback);
+      const todaySales = parseFloat(pick(0, 0)) || 0;
+      const totalProducts = pick(1, 0) || 0;
+      const totalUsers = pick(2, 0) || 0;
+      const lowStockItems = pick(3, 0) || 0;
+
+      dashboardData = {
+        summary: { todaySales, totalProducts, totalUsers, lowStockItems },
+        weeklySales: [],
+        topProducts: [],
+        recentSales: [],
+        paymentStats: []
       };
     } else {
       // Run all dashboard queries in parallel; failures are isolated so one bad query does not 500 the whole dashboard

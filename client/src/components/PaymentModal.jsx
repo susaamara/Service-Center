@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../utils/currency';
+import { useSettings } from '../context/SettingsContext';
 
 const inputStyle = {
     width: '100%',
@@ -24,6 +25,11 @@ const PaymentModal = ({
     initialNextServiceDate = ''
 }) => {
     const { t } = useTranslation();
+    const { settings } = useSettings();
+    const uiLabels = settings?.uiLabels && typeof settings.uiLabels === 'object' ? settings.uiLabels : {};
+    const uiVisibility = settings?.uiVisibility && typeof settings.uiVisibility === 'object' ? settings.uiVisibility : {};
+    const showNextServiceDate = uiVisibility?.payment?.nextServiceDate !== false;
+    const showNextServiceKm = uiVisibility?.payment?.nextServiceKm !== false;
     const [tenderedAmount, setTenderedAmount] = useState('');
     const [change, setChange] = useState(0);
     const [nextServiceDate, setNextServiceDate] = useState('');
@@ -187,10 +193,11 @@ const PaymentModal = ({
                     />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '18px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: (showNextServiceDate && showNextServiceKm) ? '1fr 1fr' : '1fr', gap: '12px', marginBottom: '18px' }}>
+                    {showNextServiceDate && (
                     <div>
                         <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: '700', color: 'var(--text-main)' }}>
-                            Next service date
+                            {uiLabels.nextServiceDate || 'Next service date'}
                         </label>
                         <input
                             type="date"
@@ -199,9 +206,11 @@ const PaymentModal = ({
                             style={inputStyle}
                         />
                     </div>
+                    )}
+                    {showNextServiceKm && (
                     <div>
                         <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: '700', color: 'var(--text-main)' }}>
-                            Next service KM
+                            {uiLabels.nextServiceKm || 'Next service KM'}
                         </label>
                         <input
                             type="number"
@@ -213,6 +222,7 @@ const PaymentModal = ({
                             style={inputStyle}
                         />
                     </div>
+                    )}
                 </div>
 
                 <div

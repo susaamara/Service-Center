@@ -290,6 +290,15 @@ export const registerPOSShortcuts = (callbacks = {}) => {
     });
   }
 
+  // Alt + Y: Focus Sales type
+  if (callbacks.focusSalesType) {
+    posKeyboardHandler.registerKey('y', callbacks.focusSalesType, {
+      condition: (event) => event.altKey,
+      preventDefault: true,
+      description: 'Focus sales type'
+    });
+  }
+
   // Alt + H: Open History
   if (callbacks.openHistory) {
     posKeyboardHandler.registerKey('h', callbacks.openHistory, {

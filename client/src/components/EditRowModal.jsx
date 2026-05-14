@@ -1,27 +1,87 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { get } from '../utils/api';
+import UOMDropdown from './common/UOMDropdown';
 
 const EditRowModal = ({ isOpen, onClose, item, onUpdate }) => {
   const { t } = useTranslation();
+  const [conversions, setConversions] = useState([]);
   const [formData, setFormData] = useState({
     quantity: 1,
     price: 0,
     discount: 0,
-    discountType: 'fixed' // 'fixed' or 'percentage'
+    discountType: 'fixed', // 'fixed' or 'percentage'
+    saleUnitId: '' // selected unit ID for selling (optional)
   });
   const quantityInputRef = useRef(null);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        const res = await get('/units/conversions');
+        if (mounted && res?.success && Array.isArray(res.data)) setConversions(res.data);
+      } catch (e) {
+        // non-fatal
+      }
+    };
+    load();
+    return () => { mounted = false; };
+  }, []);
+
+  const getFactor = useCallback((fromUnitId, toUnitId) => {
+    const from = Number(fromUnitId);
+    const to = Number(toUnitId);
+    if (!from || !to) return null;
+    if (from === to) return 1;
+    const direct = conversions.find(c => Number(c.fromUnitId) === from && Number(c.toUnitId) === to);
+    if (direct) return Number(direct.conversionFactor);
+    const reverse = conversions.find(c => Number(c.fromUnitId) === to && Number(c.toUnitId) === from);
+    if (reverse) {
+      const f = Number(reverse.conversionFactor);
+      return f ? (1 / f) : null;
+    }
+    return null;
+  }, [conversions]);
+
+  const baseUnitPrice = useMemo(() => {
+    const raw = item?.baseUnitPrice ?? item?.suggestedSellingPrice ?? item?.sellingPrice ?? item?.price;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : 0;
+  }, [item]);
+
+  const baseUnitId = useMemo(() => {
+    const n = Number(item?.baseUnitId);
+    return Number.isFinite(n) ? n : null;
+  }, [item]);
 
   // Initialize form data when item changes
   useEffect(() => {
     if (item) {
+      const initialSaleUnitId = item.saleUnitId ?? item.baseUnitId ?? '';
       setFormData({
         quantity: item.quantity || 1,
         price: item.price || 0,
         discount: item.discount || 0,
-        discountType: 'fixed' // Reset to fixed when opening for a new item, or could infer from props if persisted
+        discountType: 'fixed', // Reset to fixed when opening for a new item, or could infer from props if persisted
+        saleUnitId: initialSaleUnitId ? String(initialSaleUnitId) : ''
       });
     }
   }, [item]);
+
+  // Recompute price when unit changes (price is stored per base unit)
+  useEffect(() => {
+    if (!item) return;
+    if (!baseUnitId) return;
+    const saleUnitId = formData.saleUnitId;
+    if (!saleUnitId) return;
+    const factor = getFactor(saleUnitId, baseUnitId);
+    if (!factor) return;
+    const next = Number((baseUnitPrice * factor).toFixed(4));
+    if (Number.isFinite(next) && next > 0) {
+      setFormData(prev => ({ ...prev, price: next }));
+    }
+  }, [formData.saleUnitId, baseUnitId, baseUnitPrice, getFactor, item]);
 
   // Focus first input when modal opens
   useEffect(() => {
@@ -82,7 +142,10 @@ const EditRowModal = ({ isOpen, onClose, item, onUpdate }) => {
       ...item,
       quantity: formData.quantity,
       price: formData.price,
-      discount: Number(finalDiscountAmount.toFixed(2))
+      discount: Number(finalDiscountAmount.toFixed(2)),
+      saleUnitId: formData.saleUnitId ? Number(formData.saleUnitId) : (item.saleUnitId ?? null),
+      baseUnitId: item.baseUnitId ?? null,
+      baseUnitPrice: baseUnitPrice,
     };
     onUpdate(updatedItem);
     onClose();
@@ -112,8 +175,8 @@ const EditRowModal = ({ isOpen, onClose, item, onUpdate }) => {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-            {/* Row 1: Quantity & Price */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+            {/* Row 1: Quantity, Unit & Price */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '15px' }}>
               <div className="form-group" style={{ margin: 0 }}>
                 <label htmlFor="quantity" className="form-label" style={{ marginBottom: '4px', fontSize: '12px' }}>{t('grn.quantity')}</label>
                 <input
@@ -127,6 +190,29 @@ const EditRowModal = ({ isOpen, onClose, item, onUpdate }) => {
                   className="form-input"
                   style={{ padding: '8px' }}
                 />
+              </div>
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <UOMDropdown
+                  label={t('products.unit') || 'Unit'}
+                  id="saleUnitId"
+                  name="saleUnitId"
+                  value={formData.saleUnitId}
+                  onChange={(shortName, unit) => {
+                    const nextId = unit?.id ? String(unit.id) : '';
+                    setFormData(prev => ({
+                      ...prev,
+                      saleUnitId: nextId
+                    }));
+                  }}
+                  className="form-input"
+                  disabled={!baseUnitId}
+                />
+                {!baseUnitId && (
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+                    {t('sales.unitNotConfigured') || 'Unit conversion not configured for this product.'}
+                  </div>
+                )}
               </div>
 
               <div className="form-group" style={{ margin: 0 }}>

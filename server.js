@@ -77,16 +77,11 @@ const upload = multer({ storage: storage });
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Import routes
-const userRoutes = require('./routes/userRoutes');
 const productRoutes = require('./routes/productRoutes');
 const categoryRoutes = require('./routes/categoryRoutes');
-const inventoryRoutes = require('./routes/inventoryRoutes');
-const saleRoutes = require('./routes/saleRoutes');
-const reportRoutes = require('./routes/reportRoutes');
 const settingRoutes = require('./routes/settingRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const supplierRoutes = require('./routes/supplierRoutes');
-const grnRoutes = require('./routes/grnRoutes');
 const batchRoutes = require('./routes/batchRoutes');
 const stockAdjustmentRoutes = require('./routes/stockAdjustmentRoutes');
 const returnRoutes = require('./routes/returnRoutes');
@@ -94,34 +89,33 @@ const dummyRoutes = require('./routes/dummyRoutes');
 const transactionRoutes = require('./routes/transactionRoutes');
 const warehouseRoutes = require('./routes/warehouseRoutes');
 const unitRoutes = require('./routes/unitRoutes');
-const customerRoutes = require('./routes/customerRoutes');
 const printReceiptRoutes = require('./routes/printReceiptRoutes');
-const backupRoutes = require('./routes/backupRoutes');
 const quotationRoutes = require('./routes/quotationRoutes');
 const vehicleTypeRoutes = require('./routes/vehicleTypeRoutes');
+const superAdminRoutes = require('./routes/superAdminRoutes');
+
+// Modules (enable/disable)
+const { getEnabledBackendModules } = require('./modules/server/moduleRegistry');
 
 // API Routes
-app.use('/api/users', userRoutes);
+for (const mod of getEnabledBackendModules()) {
+  app.use(mod.mountPath, mod.router);
+}
 app.use('/api/products', productRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/warehouses', warehouseRoutes);
-app.use('/api/inventory', inventoryRoutes);
-app.use('/api/sales', saleRoutes);
-app.use('/api/reports', reportRoutes);
 app.use('/api/settings', settingRoutes);
+app.use('/api/super-admin', superAdminRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/suppliers', supplierRoutes);
-app.use('/api/grns', grnRoutes);
 app.use('/api/batches', batchRoutes);
 app.use('/api/stock-adjustments', stockAdjustmentRoutes);
 app.use('/api/returns', returnRoutes);
 app.use('/api/dummy-transactions', dummyRoutes);
 app.use('/api/transactions', transactionRoutes);
 app.use('/api/units', unitRoutes);
-app.use('/api/customers', customerRoutes);
 app.use('/api/vehicle-types', vehicleTypeRoutes);
 app.use('/api/print-receipt', printReceiptRoutes);
-app.use('/api/backup', backupRoutes);
 app.use('/api/quotations', quotationRoutes);
 
 // Health check endpoint

@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import EnhancedGRNManagement from './EnhancedGRNManagement';
 import GRNAddScreen from './GRNAddScreen';
 import Stock1Screen from './Stock1Screen';
 import { useTranslation } from 'react-i18next';
 import { getPOSKeyboardHandler } from '../utils/keyboardHandler';
+import { useSettings } from '../context/SettingsContext';
 
 const GRN_TABS = [
   { id: 'grn_list', labelKey: 'grn.grnData', icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' },
@@ -22,21 +23,47 @@ const STOCK_TABS = [
   { id: 'adjustments', labelKey: 'stock.adjustments', icon: 'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15' }
 ];
 
-const ALL_TABS = [...GRN_TABS, ...STOCK_TABS];
-const STOCK_TAB_IDS = ALL_TABS.map((t) => t.id);
-
 const StockManagementScreen = () => {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { settings } = useSettings();
   const tabFromUrl = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState(() => (tabFromUrl && STOCK_TAB_IDS.includes(tabFromUrl) ? tabFromUrl : 'grn_list'));
-  const visibleTabs = ALL_TABS;
+
+  const enabledClientModules = useMemo(
+    () => (Array.isArray(settings?.enabledClientModules) ? settings.enabledClientModules : []),
+    [settings?.enabledClientModules]
+  );
+  const purchaseEnabled = enabledClientModules.includes('purchase');
+  const inventoryEnabled = enabledClientModules.includes('inventory');
+
+  const visibleTabs = useMemo(() => {
+    const tabs = [];
+    if (purchaseEnabled) tabs.push(...GRN_TABS);
+    if (inventoryEnabled) tabs.push(...STOCK_TABS);
+    // Safety fallback: never render empty tab bar
+    return tabs.length ? tabs : GRN_TABS;
+  }, [purchaseEnabled, inventoryEnabled]);
+
+  const visibleTabIds = useMemo(() => visibleTabs.map((t0) => t0.id), [visibleTabs]);
+  const defaultTabId = visibleTabIds.includes('grn_list') ? 'grn_list' : (visibleTabIds[0] || 'grn_list');
+
+  const [activeTab, setActiveTab] = useState(() => (
+    tabFromUrl && visibleTabIds.includes(tabFromUrl) ? tabFromUrl : defaultTabId
+  ));
 
   const keyboardHandler = getPOSKeyboardHandler();
 
   useEffect(() => {
-    if (tabFromUrl && STOCK_TAB_IDS.includes(tabFromUrl)) setActiveTab(tabFromUrl);
-  }, [tabFromUrl]);
+    if (tabFromUrl && visibleTabIds.includes(tabFromUrl)) {
+      setActiveTab(tabFromUrl);
+      return;
+    }
+    // If current tab is no longer visible (module disabled), fallback
+    if (!visibleTabIds.includes(activeTab)) {
+      setActiveTab(defaultTabId);
+      setSearchParams(defaultTabId === 'grn_list' ? {} : { tab: defaultTabId }, { replace: true });
+    }
+  }, [tabFromUrl, visibleTabIds, activeTab, defaultTabId, setSearchParams]);
 
   const setTab = (tabId) => {
     setActiveTab(tabId);

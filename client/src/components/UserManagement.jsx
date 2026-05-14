@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 const SUB_TABS = [{ id: 'users', label: 'Users' }, { id: 'privileges', label: 'User Privileges' }];
 
 const UserManagement = () => {
-  const { currentUser, canDelete } = useAuth();
+  const { currentUser, canDelete, isSuperAdmin } = useAuth();
   const [users, setUsers] = useState([]);
   const [showUserForm, setShowUserForm] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
@@ -81,6 +81,11 @@ const UserManagement = () => {
 
   const handleRoleChange = async (userId, newRole) => {
     try {
+      const next = String(newRole || '').toLowerCase();
+      if (next === 'superadmin' && !isSuperAdmin) {
+        alert('Only Super Admin can assign Super Admin role');
+        return;
+      }
       const response = await put(`/users/${userId}`, {
         role: newRole
       });
@@ -148,7 +153,9 @@ const UserManagement = () => {
     );
   }
 
-  if (currentUser?.role !== 'admin') {
+  const currentRole = String(currentUser?.role || '').toLowerCase();
+  const canManageUsers = currentRole === 'admin' || currentRole === 'superadmin';
+  if (!canManageUsers) {
     return (
       <div style={{ padding: '2rem' }}>
         <div style={{
@@ -226,6 +233,13 @@ const UserManagement = () => {
                   <th style={{ padding: '1rem', textAlign: 'left', borderBottom: '2px solid var(--border-light)' }}>Username</th>
                   <th style={{ padding: '1rem', textAlign: 'left', borderBottom: '2px solid var(--border-light)' }}>Role</th>
                   <th style={{ padding: '1rem', textAlign: 'left', borderBottom: '2px solid var(--border-light)' }}>Can delete</th>
+                  {isSuperAdmin && <th style={{ padding: '1rem', textAlign: 'left', borderBottom: '2px solid var(--border-light)' }}>Super Admin</th>}
+                  {(isSuperAdmin || (currentUser?.role || '').toLowerCase() === 'admin') && (
+                    <>
+                      <th style={{ padding: '1rem', textAlign: 'left', borderBottom: '2px solid var(--border-light)' }}>Non-inventory</th>
+                      <th style={{ padding: '1rem', textAlign: 'left', borderBottom: '2px solid var(--border-light)' }}>Bulk add</th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -234,6 +248,9 @@ const UserManagement = () => {
                   const isAdminOrManager = role === 'admin' || role === 'manager';
                   const canDeletePriv = user.privileges?.canDelete === true;
                   const effectiveCanDelete = isAdminOrManager || canDeletePriv;
+                  const isUserSuperAdmin = role === 'superadmin' || user.privileges?.superAdmin === true;
+                  const canDummy = user.privileges?.productPro?.dummyProducts === true;
+                  const canBulk = user.privileges?.productPro?.bulkAdd === true;
                   return (
                     <tr key={user.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
                       <td style={{ padding: '1rem', verticalAlign: 'middle' }}>{user.username}</td>
@@ -252,6 +269,37 @@ const UserManagement = () => {
                           </label>
                         )}
                       </td>
+                      {isSuperAdmin && (
+                        <td style={{ padding: '1rem', verticalAlign: 'middle' }}>
+                          <span style={{ fontSize: '0.875rem', color: isUserSuperAdmin ? 'var(--success)' : 'var(--text-muted)', fontWeight: 800 }}>
+                            {isUserSuperAdmin ? 'Yes' : 'No'}
+                          </span>
+                        </td>
+                      )}
+                      {(isSuperAdmin || (currentUser?.role || '').toLowerCase() === 'admin') && (
+                        <>
+                          <td style={{ padding: '1rem', verticalAlign: 'middle' }}>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                              <input
+                                type="checkbox"
+                                checked={canDummy}
+                                onChange={(e) => handleUpdatePrivileges(user.id, { productPro: { ...(user.privileges?.productPro || {}), dummyProducts: e.target.checked } })}
+                              />
+                              <span>{canDummy ? 'Yes' : 'No'}</span>
+                            </label>
+                          </td>
+                          <td style={{ padding: '1rem', verticalAlign: 'middle' }}>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                              <input
+                                type="checkbox"
+                                checked={canBulk}
+                                onChange={(e) => handleUpdatePrivileges(user.id, { productPro: { ...(user.privileges?.productPro || {}), bulkAdd: e.target.checked } })}
+                              />
+                              <span>{canBulk ? 'Yes' : 'No'}</span>
+                            </label>
+                          </td>
+                        </>
+                      )}
                     </tr>
                   );
                 })}
@@ -293,6 +341,7 @@ const UserManagement = () => {
                   <select
                     value={user.role}
                     onChange={(e) => handleRoleChange(user.id, e.target.value)}
+                    disabled={(String(user.role || '').toLowerCase() === 'superadmin' && !isSuperAdmin) || user.id === currentUser?.id}
                     className="role-select"
                     style={{
                       padding: '0.5rem',
@@ -305,6 +354,7 @@ const UserManagement = () => {
                     <option value="cashier">Cashier</option>
                     <option value="manager">Manager</option>
                     <option value="admin">Admin</option>
+                    {isSuperAdmin && <option value="superadmin">Super Admin</option>}
                   </select>
                 </td>
                 <td style={{ padding: '1rem', verticalAlign: 'middle' }}>
@@ -430,6 +480,7 @@ const UserManagement = () => {
 
 // User Form Component
 const UserForm = ({ user, onClose, onSave }) => {
+  const { isSuperAdmin } = useAuth();
   const [formData, setFormData] = useState({
     uid: '',
     username: '',
@@ -768,6 +819,7 @@ const UserForm = ({ user, onClose, onSave }) => {
                 name="role"
                 value={formData.role}
                 onChange={handleChange}
+                disabled={String(user?.role || '').toLowerCase() === 'superadmin' && !isSuperAdmin}
                 style={{
                   width: '100%',
                   padding: '0.75rem',
@@ -779,6 +831,7 @@ const UserForm = ({ user, onClose, onSave }) => {
                 <option value="cashier">Cashier</option>
                 <option value="manager">Manager</option>
                 <option value="admin">Admin</option>
+                {isSuperAdmin && <option value="superadmin">Super Admin</option>}
               </select>
             </div>
           </div>

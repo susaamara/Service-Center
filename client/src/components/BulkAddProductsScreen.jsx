@@ -2,10 +2,10 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { get, post } from '../utils/api';
 
-const DEFAULT_COL_WIDTHS = { select: 52, name: 240, barcode: 200, sku: 140, price: 100, costPrice: 95, quantity: 72, discountPct: 80, discountVal: 95, minStock: 85, warehouse: 150, category: 150 };
+const DEFAULT_COL_WIDTHS = { select: 52, name: 240, barcode: 200, sku: 140, price: 100, costPrice: 95, quantity: 72, unit: 110, discountPct: 80, discountVal: 95, minStock: 85, warehouse: 150, category: 150 };
 // Fixed column list: product name, barcode, sku, selling price, cost price, quantity, discount %. Optional columns available via selector.
 const DEFAULT_VISIBLE_COLUMNS = ['name', 'barcode', 'price', 'costPrice', 'quantity', 'discountPct'];
-const ALL_BULK_COL_KEYS = ['name', 'barcode', 'sku', 'price', 'costPrice', 'quantity', 'discountPct', 'discountVal', 'minStock', 'warehouse', 'category'];
+const ALL_BULK_COL_KEYS = ['name', 'barcode', 'sku', 'price', 'costPrice', 'quantity', 'unit', 'discountPct', 'discountVal', 'minStock', 'warehouse', 'category'];
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 const MIN_COL_WIDTH = 56;
 const RESIZE_HANDLE_WIDTH = 6;
@@ -17,6 +17,8 @@ const createEmptyRow = () => ({
   sku: '',
   sellingPrice: '',
   quantity: '0',
+  unit: 'pcs',
+  baseUnitId: '',
   discountPercentage: '',
   discountFixedPrice: '',
   costPrice: '',
@@ -32,6 +34,7 @@ const BulkAddProductsScreen = () => {
   const [saving, setSaving] = useState(false);
   const [warehouses, setWarehouses] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [units, setUnits] = useState([]);
   const [selectAll, setSelectAll] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -75,10 +78,20 @@ const BulkAddProductsScreen = () => {
     }
   }, []);
 
+  const loadUnits = useCallback(async () => {
+    try {
+      const res = await get('/units');
+      if (res.success && Array.isArray(res.data)) setUnits(res.data);
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
   useEffect(() => {
     loadWarehouses();
     loadCategories();
-  }, [loadWarehouses, loadCategories]);
+    loadUnits();
+  }, [loadWarehouses, loadCategories, loadUnits]);
 
   const addRow = useCallback(() => {
     const row = createEmptyRow();
@@ -148,6 +161,8 @@ const BulkAddProductsScreen = () => {
         const minStockLevel = !isNaN(minStockVal) && minStockVal >= 0 ? minStockVal : undefined;
         const rowCategoryId = row.categoryId && !isNaN(parseInt(row.categoryId)) ? parseInt(row.categoryId) : null;
         const rowWarehouseId = row.warehouseId && !isNaN(parseInt(row.warehouseId)) ? parseInt(row.warehouseId) : null;
+        const baseUnitId = row.baseUnitId && !isNaN(parseInt(row.baseUnitId)) ? parseInt(row.baseUnitId) : null;
+        const unit = (row.unit || '').toString().trim() || 'pcs';
         const payload = {
           name,
           sellingPrice,
@@ -158,6 +173,8 @@ const BulkAddProductsScreen = () => {
           ...(rowCategoryId ? { categoryId: rowCategoryId } : {}),
           ...(costPrice !== undefined ? { costPrice } : {}),
           ...(minStockLevel !== undefined ? { minStockLevel } : {}),
+          ...(unit ? { unit } : {}),
+          ...(baseUnitId ? { baseUnitId } : {}),
           ...(discountPercentage !== undefined ? { discountPercentage } : {}),
           ...(discountFixedPrice !== undefined ? { discountFixedPrice } : {})
         };
@@ -190,6 +207,7 @@ const BulkAddProductsScreen = () => {
       price: t('bulkAdd.sellingPrice') || 'Selling price',
       costPrice: t('products.costPrice') || 'Cost price',
       quantity: t('sales.quantity') || 'Quantity',
+      unit: t('products.unit') || 'Unit',
       discountPct: t('dummyProducts.discountPct') || 'Discount %',
       discountVal: t('dummyProducts.discountValue') || 'Discount value',
       minStock: t('products.minStock') || 'Min stock',
@@ -471,6 +489,32 @@ const BulkAddProductsScreen = () => {
                         if (key === 'sku') return (<td key={key} style={{ ...baseTd, overflow: 'hidden' }}><input type="text" value={row.sku || ''} onChange={(e) => updateRow(row.id, 'sku', e.target.value)} className="modern-input" style={{ width: '100%', minWidth: 0, boxSizing: 'border-box' }} placeholder={t('products.skuOptional') || 'Optional'} {...cellProps} /></td>);
                         if (key === 'price') return (<td key={key} style={baseTd}><input type="number" step="0.01" min="0" value={row.sellingPrice} onChange={(e) => updateRow(row.id, 'sellingPrice', e.target.value)} className="modern-input" style={{ width: '100%', minWidth: 0, textAlign: 'right', boxSizing: 'border-box' }} placeholder="0" {...cellProps} /></td>);
                         if (key === 'quantity') return (<td key={key} style={baseTd}><input type="number" min="0" value={row.quantity} onChange={(e) => updateRow(row.id, 'quantity', e.target.value)} className="modern-input" style={{ width: '100%', minWidth: 0, textAlign: 'right', boxSizing: 'border-box' }} placeholder="0" {...cellProps} /></td>);
+                        if (key === 'unit') {
+                          const selectValue = (row.baseUnitId != null && row.baseUnitId !== '') ? String(row.baseUnitId) : '';
+                          return (
+                            <td key={key} style={baseTd}>
+                              <select
+                                value={selectValue}
+                                onChange={(e) => {
+                                  const v = e.target.value;
+                                  const unitObj = units.find(u => String(u.id) === String(v)) || null;
+                                  updateRow(row.id, 'baseUnitId', v);
+                                  updateRow(row.id, 'unit', unitObj?.shortName || 'pcs');
+                                }}
+                                className="modern-input"
+                                style={{ width: '100%', minWidth: 0, padding: '4px 6px', boxSizing: 'border-box' }}
+                                {...cellProps}
+                              >
+                                <option value="">{t('common.select') || '—'}</option>
+                                {units.map(u => (
+                                  <option key={u.id} value={String(u.id)}>
+                                    {u.shortName} ({u.unitName})
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                          );
+                        }
                         if (key === 'discountPct') return (<td key={key} style={baseTd}><input type="number" step="0.01" min="0" max="100" value={row.discountPercentage} onChange={(e) => updateRow(row.id, 'discountPercentage', e.target.value)} className="modern-input" style={{ width: '100%', minWidth: 0, textAlign: 'right', boxSizing: 'border-box' }} placeholder="%" {...cellProps} /></td>);
                         if (key === 'discountVal') return (<td key={key} style={baseTd}><input type="number" step="0.01" min="0" value={row.discountFixedPrice} onChange={(e) => updateRow(row.id, 'discountFixedPrice', e.target.value)} className="modern-input" style={{ width: '100%', minWidth: 0, textAlign: 'right', boxSizing: 'border-box' }} placeholder="0" {...cellProps} /></td>);
                         if (key === 'costPrice') return (<td key={key} style={baseTd}><input type="number" step="0.01" min="0" value={row.costPrice} onChange={(e) => updateRow(row.id, 'costPrice', e.target.value)} className="modern-input" style={{ width: '100%', minWidth: 0, textAlign: 'right', boxSizing: 'border-box' }} placeholder="0" {...cellProps} /></td>);

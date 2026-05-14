@@ -1,8 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { get, post, put, del } from '../utils/api';
 import GlassCard from './common/GlassCard';
+import { useSettings } from '../context/SettingsContext';
 
 export default function VehicleTypeManagement() {
+  const { settings } = useSettings();
+  const uiLabels = settings?.uiLabels && typeof settings.uiLabels === 'object' ? settings.uiLabels : {};
+  const uiVisibility = settings?.uiVisibility && typeof settings.uiVisibility === 'object' ? settings.uiVisibility : {};
+  const showDefaultServiceKm = uiVisibility?.masters?.defaultServiceKm !== false;
+  const showNextServiceMonths = uiVisibility?.masters?.nextServiceMonths !== false;
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -128,7 +134,7 @@ export default function VehicleTypeManagement() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', height: '100%' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <h3 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800 }}>Vehicle Types</h3>
+        <h3 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800 }}>{uiLabels.vehicleTypesTitle || 'Vehicle Types'}</h3>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <input
             type="text"
@@ -144,7 +150,7 @@ export default function VehicleTypeManagement() {
 
       <GlassCard style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0 }}>
         <div className="glass-panel" style={{ padding: '1rem', borderBottom: '1px solid var(--glass-border)', borderRadius: '16px 16px 0 0', fontWeight: 'bold', color: 'var(--text-muted)' }}>
-          Vehicle type list ({rows.length})
+          {(uiLabels.vehicleType || 'Vehicle type')} list ({rows.length})
         </div>
 
         {loading ? (
@@ -160,8 +166,8 @@ export default function VehicleTypeManagement() {
                 <tr className="glass-panel" style={{ borderBottom: '1px solid var(--glass-border)', position: 'sticky', top: 0, background: 'var(--glass-bg)', zIndex: 10, color: 'var(--text-muted)' }}>
                   <th style={{ textAlign: 'left', padding: 12, fontSize: 14, fontWeight: 600 }}>Icon</th>
                   <th style={{ textAlign: 'left', padding: 12, fontSize: 14, fontWeight: 600 }}>Name</th>
-                  <th style={{ textAlign: 'right', padding: 12, fontSize: 14, fontWeight: 600 }}>Default service KM</th>
-                  <th style={{ textAlign: 'right', padding: 12, fontSize: 14, fontWeight: 600 }}>Next service months</th>
+                  {showDefaultServiceKm && <th style={{ textAlign: 'right', padding: 12, fontSize: 14, fontWeight: 600 }}>{uiLabels.defaultServiceKm || 'Default service KM'}</th>}
+                  {showNextServiceMonths && <th style={{ textAlign: 'right', padding: 12, fontSize: 14, fontWeight: 600 }}>{uiLabels.nextServiceMonths || 'Next service months'}</th>}
                   <th style={{ textAlign: 'center', padding: 12, fontSize: 14, fontWeight: 600 }}>Actions</th>
                 </tr>
               </thead>
@@ -170,8 +176,8 @@ export default function VehicleTypeManagement() {
                   <tr key={row.id} className="inventory-row" style={{ borderBottom: '1px solid rgba(255,255,255,0.03)' }}>
                     <td style={{ padding: 12, fontSize: 22 }}>{displayIcon(row)}</td>
                     <td style={{ padding: 12, fontWeight: 700 }}>{row.name}</td>
-                    <td style={{ padding: 12, textAlign: 'right' }}>{row.defaultServiceKm ?? '—'}</td>
-                    <td style={{ padding: 12, textAlign: 'right' }}>{row.nextServiceMonths ?? '—'}</td>
+                    {showDefaultServiceKm && <td style={{ padding: 12, textAlign: 'right' }}>{row.defaultServiceKm ?? '—'}</td>}
+                    {showNextServiceMonths && <td style={{ padding: 12, textAlign: 'right' }}>{row.nextServiceMonths ?? '—'}</td>}
                     <td style={{ padding: 12, textAlign: 'center' }}>
                       <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
                         <button className="btn btn-sm btn-outline-primary" onClick={() => openEdit(row)}>Edit</button>

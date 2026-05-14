@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSalesState } from '../context/SalesContext';
 import { useSettings } from '../context/SettingsContext';
+import { get } from '../utils/api';
 
 const TestScreen = () => {
   const { cart, addProduct, removeItem, updateItemQuantity, total, discount, netTotal, completeSale } = useSalesState();
@@ -166,23 +167,16 @@ const TestScreen = () => {
     setIsProcessing(true);
 
     try {
-      // Fetch product by barcode
-      const response = await fetch(`/api/products/barcode/${barcodeValue}`);
-      if (response.ok) {
-        const result = await response.json();
-        if (result.success && result.data) {
-          // Add product to cart with specified quantity
-          const productToAdd = {
-            ...result.data,
-            price: result.data.sellingPrice,
-          };
-          addProduct(productToAdd, quantity);
-          setBarcode('');
-        } else {
-          alert('Product not found');
-        }
+      const result = await get(`/products/barcode/${barcodeValue}`);
+      if (result.success && result.data) {
+        const productToAdd = {
+          ...result.data,
+          price: result.data.sellingPrice,
+        };
+        addProduct(productToAdd, quantity);
+        setBarcode('');
       } else {
-        alert('Error fetching product');
+        alert(result.message || 'Product not found');
       }
     } catch (error) {
       console.error('Error adding product by barcode:', error);

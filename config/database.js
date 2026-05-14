@@ -51,8 +51,10 @@ const connectDB = async (retries = 5, delayMs = 2000) => {
       console.log('Database synchronized.');
 
       const { initializeDefaultSettings } = require('../utils/initializeSettings');
+      const { initializeDefaultSuperAdmin } = require('../utils/initializeDefaultSuperAdmin');
       const { initializeDefaultUser } = require('../utils/initializeDefaultUser');
       await initializeDefaultSettings();
+      await initializeDefaultSuperAdmin();
       await initializeDefaultUser();
 
       // Register cloud DB replication hooks (dual-write when cloud sync enabled in settings)

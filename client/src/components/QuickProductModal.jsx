@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { post } from '../utils/api';
+import { get, post } from '../utils/api';
 import UOMDropdown from './common/UOMDropdown';
 import './ProductSearchModal.css';
 
@@ -53,38 +53,14 @@ const QuickProductModal = ({ isOpen, onClose, onAddProduct, quantity = 1, initia
   useEffect(() => {
     const loadData = async () => {
       try {
-        // Load categories
-        const categoriesResponse = await fetch('/api/categories', {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`
-          }
-        });
-        const categoriesResult = await categoriesResponse.json();
-        if (categoriesResult.success) {
-          setCategories(categoriesResult.data || []);
-        }
-
-        // Load settings
-        const settingsResponse = await fetch('/api/settings', {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`
-          }
-        });
-        const settingsResult = await settingsResponse.json();
-        if (settingsResult.success) {
-          setSettings(settingsResult.data);
-        }
-
-        // Load warehouses for default warehouse dropdown
-        const warehousesResponse = await fetch('/api/warehouses', {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`
-          }
-        });
-        const warehousesResult = await warehousesResponse.json();
-        if (warehousesResult.success) {
-          setWarehouses(warehousesResult.data || []);
-        }
+        const [categoriesResult, settingsResult, warehousesResult] = await Promise.all([
+          get('/categories'),
+          get('/settings'),
+          get('/warehouses'),
+        ]);
+        if (categoriesResult?.success) setCategories(categoriesResult.data || []);
+        if (settingsResult?.success) setSettings(settingsResult.data);
+        if (warehousesResult?.success) setWarehouses(warehousesResult.data || []);
       } catch (error) {
         console.error('Error loading data:', error);
       }

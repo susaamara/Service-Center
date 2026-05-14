@@ -4,6 +4,23 @@ const getAuthToken = () => {
   return localStorage.getItem('token');
 };
 
+const getApiBaseUrl = () => {
+  // Optional override for Electron / no-proxy environments.
+  // Example: REACT_APP_API_BASE_URL=http://localhost:5050
+  const raw = process.env.REACT_APP_API_BASE_URL;
+  if (!raw || !String(raw).trim()) return '';
+  return String(raw).trim().replace(/\/+$/, '');
+};
+
+export const apiUrl = (path) => {
+  const base = getApiBaseUrl();
+  const p = String(path || '');
+  if (!base) return p;
+  if (/^https?:\/\//i.test(p)) return p;
+  if (p.startsWith('/')) return `${base}${p}`;
+  return `${base}/${p}`;
+};
+
 export const apiRequest = async (endpoint, options = {}) => {
   const token = getAuthToken();
   const isFormData = options.body instanceof FormData;
@@ -25,15 +42,15 @@ export const apiRequest = async (endpoint, options = {}) => {
   };
 
   try {
-    const response = await fetch(endpoint, requestOptions);
+    const response = await fetch(apiUrl(endpoint), requestOptions);
 
     // If the response is 401 (unauthorized), redirect to login
     if (response.status === 401) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       // Only redirect if not already on the login page to avoid loops
-      if (window.location.pathname !== '/login' && window.location.pathname !== '/') {
-        window.location.href = '/';
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
       }
       return { error: true, status: 401, message: 'Authorization denied' };
     }

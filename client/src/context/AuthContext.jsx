@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { post } from '../utils/api';
 
 const AuthContext = createContext();
 
@@ -24,19 +25,11 @@ export const AuthProvider = ({ children }) => {
       setCurrentUser(JSON.parse(user));
     }
     setLoading(false);
-  }, [isAuthenticated]);
+  }, []);
 
   const login = async (username, password) => {
     try {
-      const response = await fetch('/api/users/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ username, password }),
-      });
-
-      const data = await response.json();
+      const data = await post('/users/login', { username, password });
 
       if (data.success) {
         const { token, user } = data;
@@ -58,14 +51,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     try {
-      // Call logout API endpoint
-      await fetch('/api/users/logout', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-      });
+      await post('/users/logout', {});
 
       // Clear localStorage
       localStorage.removeItem('token');
@@ -83,9 +69,12 @@ export const AuthProvider = ({ children }) => {
 
   // Role helpers: ADMIN, MANAGER, CASHIER (case-insensitive)
   const userRole = (currentUser?.role || 'ADMIN').toString().toUpperCase();
-  const isAdmin = userRole === 'ADMIN';
+  const isSuperAdminRole = userRole === 'SUPERADMIN';
+  const isAdmin = userRole === 'ADMIN' || isSuperAdminRole;
   const isManager = userRole === 'MANAGER';
   const isCashier = userRole === 'CASHIER';
+  // Super Admin: dedicated role OR explicit privilege flag (for backward compatibility).
+  const isSuperAdmin = isSuperAdminRole || currentUser?.privileges?.superAdmin === true;
   const canChangeWarehouse = isAdmin || isManager;
   const canAccessWarehouseMgmt = isAdmin || isManager;
   const canAccessStockTransfer = isAdmin || isManager;
@@ -93,6 +82,11 @@ export const AuthProvider = ({ children }) => {
   const canAccessAdmin = isAdmin;
   // Delete: admin/manager always; cashier only if privilege canDelete is set
   const canDelete = isAdmin || isManager || currentUser?.privileges?.canDelete === true;
+
+  // Product Pro: access can be granted per user (privileges) and/or by role.
+  // Global enable/disable is handled by settings.enabledProductProFeatures.
+  const canAccessDummyProducts = isAdmin || isManager || currentUser?.privileges?.productPro?.dummyProducts === true;
+  const canAccessBulkAddProducts = isAdmin || isManager || currentUser?.privileges?.productPro?.bulkAdd === true;
 
   const value = {
     currentUser,
@@ -103,12 +97,15 @@ export const AuthProvider = ({ children }) => {
     isAdmin,
     isManager,
     isCashier,
+    isSuperAdmin,
     canChangeWarehouse,
     canAccessWarehouseMgmt,
     canAccessStockTransfer,
     canAccessSettings,
     canAccessAdmin,
     canDelete,
+    canAccessDummyProducts,
+    canAccessBulkAddProducts,
   };
 
   return (

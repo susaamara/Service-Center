@@ -4,12 +4,13 @@ import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
 import { useTranslation } from 'react-i18next';
-import { post, get, postFile } from '../utils/api';
+import { post, get, apiRequest } from '../utils/api';
 import { getPOSKeyboardHandler, registerPOSShortcuts } from '../utils/keyboardHandler';
 import UserManagement from './UserManagement';
 import POSSystemTest from './POSSystemTest';
+// Backup & Cloud DB settings moved to Backup screen.
 
-const SETTINGS_TAB_IDS = ['store', 'finance', 'language', 'users', 'system', 'systemTest', 'backup'];
+const SETTINGS_TAB_IDS = ['store', 'finance', 'language', 'users', 'system', 'systemTest'];
 
 const SettingsScreen = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -22,6 +23,13 @@ const SettingsScreen = () => {
   const tabFromUrl = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(() => (tabFromUrl && SETTINGS_TAB_IDS.includes(tabFromUrl) ? tabFromUrl : 'store'));
 
+  // i18next sometimes returns the key itself when a translation is missing.
+  // This helper ensures we always show a readable fallback string in that case.
+  const tFallback = useCallback((key, fallback) => {
+    const val = t(key);
+    return val === key ? fallback : val;
+  }, [t]);
+
   useEffect(() => {
     if (tabFromUrl && SETTINGS_TAB_IDS.includes(tabFromUrl)) setActiveTab(tabFromUrl);
   }, [tabFromUrl]);
@@ -31,70 +39,10 @@ const SettingsScreen = () => {
     setSearchParams(tabId === 'store' ? {} : { tab: tabId }, { replace: true });
   };
   const [customColorInput, setCustomColorInput] = useState(customBrandColor || '#6366f1');
-  const [backupList, setBackupList] = useState([]);
-  const [backupRunning, setBackupRunning] = useState(false);
-  const [restoreFile, setRestoreFile] = useState(null);
-  const [restoreRunning, setRestoreRunning] = useState(false);
-
-  const loadBackupList = useCallback(async () => {
-    try {
-      const res = await get('/backup/list');
-      if (res.success && Array.isArray(res.data)) setBackupList(res.data);
-    } catch (e) {
-      setBackupList([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (activeTab === 'backup') loadBackupList();
-  }, [activeTab, loadBackupList]);
-
-  const runBackupNow = useCallback(async () => {
-    setBackupRunning(true);
-    try {
-      const res = await post('/backup/run', {});
-      if (res.success) {
-        const drive = res.data?.googleDrive;
-        if (drive && !drive.success) {
-          alert((t('settings.backupCreated') || 'Backup created successfully.') + '\n\n' + (t('settings.backupDriveUploadFailed') || 'Google Drive upload failed:') + ' ' + (drive.error || 'Unknown error'));
-        } else if (drive && drive.success) {
-          alert(t('settings.backupCreated') || 'Backup created successfully. ' + (t('settings.backupDriveUploadOk') || 'Uploaded to Google Drive.'));
-        } else {
-          alert(t('settings.backupCreated') || 'Backup created successfully.');
-        }
-        loadBackupList();
-      } else {
-        alert(res.message || t('settings.backupFailed'));
-      }
-    } catch (e) {
-      alert(e?.message || t('settings.backupFailed'));
-    } finally {
-      setBackupRunning(false);
-    }
-  }, [loadBackupList, t]);
-
-  const runRestore = useCallback(async () => {
-    if (!restoreFile) {
-      alert(t('settings.backupRestoreFile') || 'Choose a backup file first.');
-      return;
-    }
-    if (!window.confirm(t('settings.backupRestoreConfirm') || 'This will replace ALL current data with the backup. Are you sure?')) return;
-    setRestoreRunning(true);
-    try {
-      const res = await postFile('/backup/restore', restoreFile);
-      if (res.success) {
-        alert(t('settings.backupRestoreSuccess') || 'Database restored successfully. Reload the page to see the restored data.');
-        setRestoreFile(null);
-        window.location.reload();
-      } else {
-        alert((t('settings.backupRestoreFailed') || 'Restore failed.') + ' ' + (res.message || ''));
-      }
-    } catch (e) {
-      alert((t('settings.backupRestoreFailed') || 'Restore failed.') + ' ' + (e?.message || ''));
-    } finally {
-      setRestoreRunning(false);
-    }
-  }, [restoreFile, t]);
+  const [pwCurrent, setPwCurrent] = useState('');
+  const [pwNext, setPwNext] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
+  // Backup & Cloud DB UI moved to `BackupSyncScreen`
 
   const saveSettings = useCallback(async () => {
     try {
@@ -107,6 +55,28 @@ const SettingsScreen = () => {
       alert(t('settings.settingsFailed'));
     }
   }, [settings]);
+
+  const handleChangePassword = useCallback(async () => {
+    if (!pwCurrent || !pwNext) {
+      alert(t('messages.requiredField') || 'Required');
+      return;
+    }
+    setPwSaving(true);
+    try {
+      const res = await post('/users/password/change', { currentPassword: pwCurrent, newPassword: pwNext });
+      if (!res.success) {
+        alert(res.message || 'Failed');
+      } else {
+        alert(res.message || 'Password updated');
+        setPwCurrent('');
+        setPwNext('');
+      }
+    } catch (e) {
+      alert(e.message || 'Error');
+    } finally {
+      setPwSaving(false);
+    }
+  }, [pwCurrent, pwNext, t]);
 
   useEffect(() => {
     registerPOSShortcuts({ saveSettings });
@@ -147,16 +117,9 @@ const SettingsScreen = () => {
     formData.append('logo', file);
 
     try {
-      const token = localStorage.getItem('token');
-      const headers = {};
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-
-      const response = await fetch('/api/settings/upload-logo', {
+      const response = await apiRequest('/api/settings/upload-logo', {
         method: 'POST',
         body: formData,
-        headers: headers
       });
 
       const result = await response.json();
@@ -173,15 +136,15 @@ const SettingsScreen = () => {
     }
   };
 
-  const tabs = [
-    { id: 'backup', labelKey: 'settings.backup', icon: 'M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12' },
+  // Visible Settings tabs (Backup is accessed via Sidebar "Backup" menu and /settings?tab=backup).
+  const tabs = useMemo(() => ([
     { id: 'store', labelKey: 'settings.store', icon: 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4' },
     { id: 'finance', labelKey: 'settings.finance', icon: 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
     { id: 'language', labelKey: 'settings.language', icon: 'M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129' },
     { id: 'users', labelKey: 'settings.users', icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z' },
     { id: 'system', labelKey: 'settings.system', icon: 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z' },
     { id: 'systemTest', labelKey: 'settings.systemTest', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4' },
-  ];
+  ]), []);
 
   // Alt+1-9 shortcuts for tabs
   useEffect(() => {
@@ -277,6 +240,22 @@ const SettingsScreen = () => {
                 <div style={{ gridColumn: '1 / -1' }}>
                   <label style={{ display: 'block', marginBottom: '0.75rem', fontSize: '0.875rem', fontWeight: '600' }}>{t('settings.storeAddress')}</label>
                   <textarea rows="3" value={settings?.storeAddress ?? ''} onChange={(e) => handleSettingChange('storeAddress', e.target.value)} style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', outline: 'none', resize: 'vertical' }} />
+                </div>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={{ display: 'block', marginBottom: '0.75rem', fontSize: '0.875rem', fontWeight: '600' }}>
+                    {t('settings.receiptStoreAddressPosition') || 'Receipt: Store address position'}
+                  </label>
+                  <select
+                    value={settings?.receiptStoreAddressPosition ?? 'bottom'}
+                    onChange={(e) => handleSettingChange('receiptStoreAddressPosition', e.target.value)}
+                    style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', outline: 'none', backgroundColor: 'var(--bg-card)' }}
+                  >
+                    <option value="top">{t('common.top') || 'Top'}</option>
+                    <option value="bottom">{t('common.bottom') || 'Bottom'}</option>
+                  </select>
+                  <p style={{ margin: '0.5rem 0 0 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                    {t('settings.receiptStoreAddressPositionHint') || 'Choose where the store address appears on the printed receipt.'}
+                  </p>
                 </div>
                 <div style={{ gridColumn: '1 / -1', padding: '1.25rem', backgroundColor: 'var(--bg-card)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div>
@@ -379,6 +358,43 @@ const SettingsScreen = () => {
             <div className="settings-section animate-fade-in">
               <h3 style={{ fontSize: '1.5rem', marginBottom: '2rem' }}>{t('settings.interfaceAndSystem')}</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                <div style={{ padding: '1.25rem', backgroundColor: 'var(--bg-card)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-light)' }}>
+                  <h4 style={{ margin: 0, fontSize: '1rem', marginBottom: '0.75rem' }}>{tFallback('settings.changePassword', 'Change password')}</h4>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: '600' }}>
+                        {tFallback('settings.currentPassword', 'Current password')}
+                      </label>
+                      <input
+                        type="password"
+                        value={pwCurrent}
+                        onChange={(e) => setPwCurrent(e.target.value)}
+                        style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', outline: 'none' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: '600' }}>
+                        {tFallback('settings.newPassword', 'New password')}
+                      </label>
+                      <input
+                        type="password"
+                        value={pwNext}
+                        onChange={(e) => setPwNext(e.target.value)}
+                        style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', outline: 'none' }}
+                      />
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
+                    <button
+                      type="button"
+                      onClick={handleChangePassword}
+                      disabled={pwSaving}
+                      style={{ padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', border: 'none', background: 'var(--primary)', color: '#fff', fontWeight: 800, cursor: 'pointer', opacity: pwSaving ? 0.7 : 1 }}
+                    >
+                      {pwSaving ? tFallback('common.saving', 'Saving...') : tFallback('settings.updatePassword', 'Update password')}
+                    </button>
+                  </div>
+                </div>
                 {/* Theme Mode: Light / Dark / System Default */}
                 <div style={{ padding: '1.25rem', backgroundColor: 'var(--bg-card)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-light)' }}>
                   <h4 style={{ margin: 0, fontSize: '1rem', marginBottom: '0.75rem' }}>{t('settings.theme')}</h4>
@@ -552,277 +568,13 @@ const SettingsScreen = () => {
                   <input type="checkbox" checked={settings.soundEffects} onChange={(e) => handleSettingChange('soundEffects', e.target.checked)} style={{ width: '24px', height: '24px', accentColor: 'var(--primary)' }} />
                 </div>
 
-                <div style={{ padding: '1.25rem', backgroundColor: 'var(--bg-card)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-light)' }}>
-                  <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '1rem', color: 'var(--text-main)' }}>{t('settings.cloudDb')}</h4>
-                  <p style={{ margin: '0 0 1rem 0', fontSize: '0.875rem', color: 'var(--text-muted)' }}>{t('settings.cloudDbDesc')}</p>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', marginBottom: '1rem', color: 'var(--text-main)' }}>
-                    <input
-                      type="checkbox"
-                      checked={!!settings.cloudDbEnabled}
-                      onChange={(e) => handleSettingChange('cloudDbEnabled', e.target.checked)}
-                      style={{ width: '18px', height: '18px', accentColor: 'var(--primary)' }}
-                    />
-                    {t('settings.cloudDbEnabled')}
-                  </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '0.75rem' }}>
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: '600', color: 'var(--text-main)' }}>{t('settings.cloudDbHost')}</label>
-                      <input
-                        type="text"
-                        value={settings?.cloudDbHost ?? ''}
-                        onChange={(e) => handleSettingChange('cloudDbHost', e.target.value)}
-                        placeholder="10.x.x.x or cloud-sql-ip"
-                        style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)', boxSizing: 'border-box' }}
-                      />
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: '600', color: 'var(--text-main)' }}>{t('settings.cloudDbPort')}</label>
-                      <input
-                        type="number"
-                        value={settings?.cloudDbPort ?? 5432}
-                        onChange={(e) => handleSettingChange('cloudDbPort', e.target.value)}
-                        style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)' }}
-                      />
-                    </div>
-                  </div>
-                  <div style={{ marginBottom: '0.75rem' }}>
-                    <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: '600', color: 'var(--text-main)' }}>{t('settings.cloudDbName')}</label>
-                    <input
-                      type="text"
-                      value={settings?.cloudDbName ?? ''}
-                      onChange={(e) => handleSettingChange('cloudDbName', e.target.value)}
-                      placeholder="newpos"
-                      style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)', boxSizing: 'border-box' }}
-                    />
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '0.75rem' }}>
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: '600', color: 'var(--text-main)' }}>{t('settings.cloudDbUser')}</label>
-                      <input
-                        type="text"
-                        value={settings?.cloudDbUser ?? ''}
-                        onChange={(e) => handleSettingChange('cloudDbUser', e.target.value)}
-                        style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)', boxSizing: 'border-box' }}
-                      />
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: '600', color: 'var(--text-main)' }}>{t('settings.cloudDbPassword')}</label>
-                      <input
-                        type="password"
-                        value={settings?.cloudDbPassword ?? ''}
-                        onChange={(e) => handleSettingChange('cloudDbPassword', e.target.value)}
-                        placeholder="••••••••"
-                        style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)', boxSizing: 'border-box' }}
-                      />
-                    </div>
-                  </div>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', marginBottom: '1rem', fontSize: '0.875rem', color: 'var(--text-main)' }}>
-                    <input
-                      type="checkbox"
-                      checked={!!settings.cloudDbSsl}
-                      onChange={(e) => handleSettingChange('cloudDbSsl', e.target.checked)}
-                      style={{ width: '18px', height: '18px', accentColor: 'var(--primary)' }}
-                    />
-                    {t('settings.cloudDbSsl')}
-                  </label>
-                  <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          const res = await get('/settings/cloud-test');
-                          alert(res.success ? (t('settings.cloudDbTestOk') || 'Connection successful.') : (t('settings.cloudDbTestFail') || 'Connection failed:') + ' ' + (res.error || ''));
-                        } catch (e) {
-                          alert((t('settings.cloudDbTestFail') || 'Connection failed:') + ' ' + (e?.message || ''));
-                        }
-                      }}
-                      style={{ padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', backgroundColor: 'var(--secondary)', color: 'var(--text-main)', fontWeight: '600', cursor: 'pointer' }}
-                    >
-                      {t('settings.cloudDbTest')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (!window.confirm(t('settings.cloudDbSyncSchemaConfirm') || 'Create tables on cloud database (if they do not exist)?')) return;
-                        try {
-                          const res = await post('/settings/cloud-sync-schema', {});
-                          alert(res.success ? (t('settings.cloudDbSyncSchemaOk') || 'Schema synced.') : (res.error || 'Failed.'));
-                        } catch (e) {
-                          alert((e?.message) || 'Failed.');
-                        }
-                      }}
-                      style={{ padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', border: 'none', backgroundColor: 'var(--primary)', color: '#fff', fontWeight: '600', cursor: 'pointer' }}
-                    >
-                      {t('settings.cloudDbSyncSchema')}
-                    </button>
-                  </div>
-                </div>
+                {/* Cloud DB Sync moved to `BackupSyncScreen` (/backup). */}
 
               </div>
             </div>
           )}
 
-          {activeTab === 'backup' && (
-            <div className="settings-section animate-fade-in" style={{ color: 'var(--text-main)' }}>
-              <h3 style={{ fontSize: '1.5rem', marginBottom: '2rem', color: 'var(--text-main)' }}>{t('settings.backup')}</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                <div style={{ padding: '1.25rem', backgroundColor: 'var(--bg-card)', color: 'var(--text-main)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-light)' }}>
-                  <h4 style={{ margin: 0, fontSize: '1rem', marginBottom: '0.75rem', color: 'var(--text-main)' }}>{t('settings.backupAutomatic')}</h4>
-                  <p style={{ margin: '0 0 0.75rem 0', fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: '600' }}>{t('settings.backupType')}</p>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.875rem', fontWeight: '600', marginBottom: '1rem', color: 'var(--text-main)' }}>
-                    <input
-                      type="checkbox"
-                      checked={!!settings.backupEnabled}
-                      onChange={(e) => handleSettingChange('backupEnabled', e.target.checked)}
-                      style={{ width: '18px', height: '18px', accentColor: 'var(--primary)' }}
-                    />
-                    {t('settings.backupEnabled')}
-                  </label>
-                  <p style={{ margin: '0 0 1rem 0', fontSize: '0.875rem', color: 'var(--text-muted)' }}>{t('settings.backupEnabledDesc')}</p>
-
-                  <div style={{ marginBottom: '1rem' }}>
-                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: '600', color: 'var(--text-main)' }}>{t('settings.backupLocalPath')}</label>
-                    <input
-                      type="text"
-                      value={settings?.backupLocalPath ?? ''}
-                      onChange={(e) => handleSettingChange('backupLocalPath', e.target.value)}
-                      placeholder={t('settings.backupLocalPathPlaceholder')}
-                      style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)', boxSizing: 'border-box' }}
-                    />
-                    <p style={{ margin: '0.35rem 0 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('settings.backupLocalPathDesc')}</p>
-                  </div>
-
-                  <div style={{ marginBottom: '1rem' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.875rem', fontWeight: '600', marginBottom: '0.5rem', color: 'var(--text-main)' }}>
-                      <input
-                        type="checkbox"
-                        checked={!!settings.backupToGoogleDrive}
-                        onChange={(e) => handleSettingChange('backupToGoogleDrive', e.target.checked)}
-                        style={{ width: '18px', height: '18px', accentColor: 'var(--primary)' }}
-                      />
-                      {t('settings.backupToGoogleDrive')}
-                    </label>
-                    <p style={{ margin: '0 0 0.75rem 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('settings.backupGoogleDriveCredsHint')}</p>
-                    <div style={{ marginBottom: '0.75rem' }}>
-                      <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-main)' }}>{t('settings.backupGoogleDriveClientId')}</label>
-                      <input
-                        type="text"
-                        value={settings?.backupGoogleDriveClientId ?? ''}
-                        onChange={(e) => handleSettingChange('backupGoogleDriveClientId', e.target.value)}
-                        placeholder={t('settings.backupGoogleDriveClientIdPlaceholder')}
-                        style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)', boxSizing: 'border-box' }}
-                      />
-                    </div>
-                    <div style={{ marginBottom: '0.75rem' }}>
-                      <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-main)' }}>{t('settings.backupGoogleDriveClientSecret')}</label>
-                      <input
-                        type="password"
-                        value={settings?.backupGoogleDriveClientSecret ?? ''}
-                        onChange={(e) => handleSettingChange('backupGoogleDriveClientSecret', e.target.value)}
-                        placeholder={t('settings.backupGoogleDriveClientSecretPlaceholder')}
-                        style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)', boxSizing: 'border-box' }}
-                      />
-                    </div>
-                    <div style={{ marginBottom: '0.75rem' }}>
-                      <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-main)' }}>{t('settings.backupGoogleDriveRefreshToken')}</label>
-                      <input
-                        type="password"
-                        value={settings?.backupGoogleDriveRefreshToken ?? ''}
-                        onChange={(e) => handleSettingChange('backupGoogleDriveRefreshToken', e.target.value)}
-                        placeholder={t('settings.backupGoogleDriveRefreshTokenPlaceholder')}
-                        style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)', boxSizing: 'border-box' }}
-                      />
-                    </div>
-                    <div style={{ marginBottom: '1rem' }}>
-                      <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.8125rem', fontWeight: '600', color: 'var(--text-main)' }}>{t('settings.backupGoogleDriveFolderId')}</label>
-                      <input
-                        type="text"
-                        value={settings?.backupGoogleDriveFolderId ?? ''}
-                        onChange={(e) => handleSettingChange('backupGoogleDriveFolderId', e.target.value)}
-                        placeholder={t('settings.backupGoogleDriveFolderIdPlaceholder')}
-                        style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)', boxSizing: 'border-box' }}
-                      />
-                      <p style={{ margin: '0.35rem 0 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('settings.backupGoogleDriveDesc')}</p>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: '600', color: 'var(--text-main)' }}>{t('settings.backupRetentionDays')}</label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={365}
-                        value={settings?.backupRetentionDays ?? 7}
-                        onChange={(e) => handleSettingChange('backupRetentionDays', e.target.value)}
-                        style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)' }}
-                      />
-                      <p style={{ margin: '0.35rem 0 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('settings.backupRetentionDesc')}</p>
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: '600', color: 'var(--text-main)' }}>{t('settings.backupScheduleTime')}</label>
-                      <input
-                        type="time"
-                        value={settings?.backupScheduleTime ?? '02:00'}
-                        onChange={(e) => handleSettingChange('backupScheduleTime', e.target.value)}
-                        style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)' }}
-                      />
-                      <p style={{ margin: '0.35rem 0 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('settings.backupScheduleDesc')}</p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={backupRunning || !(settings?.backupLocalPath || '').trim()}
-                    onClick={runBackupNow}
-                    style={{ padding: '0.75rem 1.5rem', borderRadius: 'var(--radius-md)', border: 'none', backgroundColor: 'var(--primary)', color: '#fff', fontWeight: '600', cursor: backupRunning ? 'wait' : 'pointer' }}
-                  >
-                    {backupRunning ? t('settings.backupRunning') : t('settings.runBackupNow')}
-                  </button>
-                </div>
-
-                <div style={{ padding: '1.25rem', backgroundColor: 'var(--bg-card)', color: 'var(--text-main)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-light)' }}>
-                  <h4 style={{ margin: 0, fontSize: '1rem', marginBottom: '0.75rem', color: 'var(--text-main)' }}>{t('settings.recentBackups')}</h4>
-                  {backupList.length === 0 ? (
-                    <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>{t('settings.noBackupsYet')}</p>
-                  ) : (
-                    <ul style={{ margin: 0, paddingLeft: '1.25rem', fontSize: '0.875rem', color: 'var(--text-main)' }}>
-                      {backupList.slice(0, 10).map((b) => (
-                        <li key={b.name} style={{ marginBottom: '0.25rem' }}>
-                          {b.name} — {(b.size / 1024).toFixed(1)} KB — {new Date(b.date).toLocaleString()}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-
-                <div style={{ padding: '1.25rem', backgroundColor: 'var(--bg-card)', color: 'var(--text-main)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-light)' }}>
-                  <h4 style={{ margin: 0, fontSize: '1rem', marginBottom: '0.75rem', color: 'var(--text-main)' }}>{t('settings.backupRestore')}</h4>
-                  <p style={{ margin: '0 0 1rem 0', fontSize: '0.875rem', color: 'var(--text-muted)' }}>{t('settings.backupRestoreDesc')}</p>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem' }}>
-                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)', cursor: 'pointer', fontSize: '0.875rem' }}>
-                      <input
-                        type="file"
-                        accept=".json,application/json"
-                        onChange={(e) => setRestoreFile(e.target.files?.[0] || null)}
-                        style={{ display: 'none' }}
-                      />
-                      {t('settings.backupRestoreFile')}
-                    </label>
-                    {restoreFile && <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>{restoreFile.name}</span>}
-                    <button
-                      type="button"
-                      disabled={restoreRunning || !restoreFile}
-                      onClick={runRestore}
-                      style={{ padding: '0.75rem 1.5rem', borderRadius: 'var(--radius-md)', border: 'none', backgroundColor: 'var(--primary)', color: '#fff', fontWeight: '600', cursor: restoreRunning || !restoreFile ? 'not-allowed' : 'pointer', opacity: restoreFile ? 1 : 0.6 }}
-                    >
-                      {restoreRunning ? t('settings.backupRestoreRunning') : t('settings.backupRestoreButton')}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+          {/* Backup UI moved to `BackupSyncScreen` (/backup). */}
 
           <div style={{ marginTop: '2rem', borderTop: '1px solid var(--border-light)', paddingTop: '1.5rem', display: 'flex', justifyContent: 'flex-end' }}>
             <button
